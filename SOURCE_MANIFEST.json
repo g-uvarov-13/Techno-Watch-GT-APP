@@ -56,8 +56,8 @@
   },
   {
     "path": "README.md",
-    "size": 6205,
-    "sha256": "22337364e274916429c0a3fb2f85f4eee08761142307617531a613c152a70f57"
+    "size": 6395,
+    "sha256": "d3be386e18a16320c4be27d9cc0e6f137dba0d37169e51d8e3f58f7e5cc806be"
   },
   {
     "path": "SOURCE_ASSETS_MANIFEST.json",
@@ -71,13 +71,13 @@
   },
   {
     "path": "USER_GUIDE.md",
-    "size": 30195,
-    "sha256": "2348d0a662788f75d98d0bab1499b1f3a9ae601bd4154226cbc563251dcb7bbc"
+    "size": 30382,
+    "sha256": "66b0b1f86af421d6349e712408aa162592c16eca9abc47d9a48b6041cd611867"
   },
   {
     "path": "WATCHFACE_AUTHORING.md",
-    "size": 18999,
-    "sha256": "cd5331d33e52eb47b09084af5eac5a7f30a94d574d3648e88479d0184574726c"
+    "size": 19136,
+    "sha256": "61fb5b42a84bec1bdf6667abcdb9667be9a9bce917c386f9a4c30b44658070a9"
   },
   {
     "path": "android/.gitignore",
@@ -3563,6 +3563,11 @@
     "path": "android/settings.gradle.kts",
     "size": 350,
     "sha256": "f03eeb8e4ac52c5dc68dc52c2a7607d55fd5deb10b63dace9e714585a5a1f143"
+  },
+  {
+    "path": "docs/NEO_WATCHFACE_GUIDE.md",
+    "size": 11033,
+    "sha256": "bb1df7855f588442598f71f610cc29c89ca4e0a5ed042e35fd1157fcb8e5b539"
   },
   {
     "path": "docs/images/user-guide/editor-add-field.png",

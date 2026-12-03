@@ -26,6 +26,7 @@ Android-приложение для **TECNO Watch GT (GT01)** и **TECNO Watch N
 | Задача | Документ |
 | --- | --- |
 | Подключение, уведомления, галерея и редактор | [USER_GUIDE.md](USER_GUIDE.md) |
+| Создать тему для Watch Neo и импортировать её на телефоне | [Руководство с примером на Python](docs/NEO_WATCHFACE_GUIDE.md) |
 | Подробное создание циферблатов и форматы файлов | [WATCHFACE_AUTHORING.md](WATCHFACE_AUTHORING.md) |
 | Сборка и подпись APK | [BUILDING.md](BUILDING.md) |
 | Карта исходников, архитектура и протокол | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) |
