@@ -29,8 +29,8 @@ android {
         applicationId = "app.gtdial.lab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 105
-        versionName = "1.0.3-candidate"
+        versionCode = 119
+        versionName = "1.1.0"
     }
 
     androidResources {
@@ -68,9 +68,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":neo-core"))
     implementation("androidx.core:core:1.17.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
-
-

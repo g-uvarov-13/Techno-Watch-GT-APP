@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "GtDialLab"
 include(":app")
-
+include(":neo-core")

@@ -76,7 +76,7 @@ final class DialProjectRepository {
         // Retain immutable sources/revisions; closing never deletes an owned artifact.
         writeJson(new File(root,"draft.json"),new JSONObject().put("closed",true));
     }
-    synchronized Revision importAsNew(DialProjectArchive.ValidatedImport incoming)throws Exception {
+    synchronized Revision importAsNew(DialProjectArchive.ValidatedImport incoming,boolean forNeo)throws Exception {
         if(incoming==null)throw new IOException("Нет проверенного проекта");
         Bitmap sourceBitmap=null,background=null,quantized=null,preview=null;
         try{
@@ -84,7 +84,7 @@ final class DialProjectRepository {
             // Importing an unchanged export must not duplicate an existing gallery card.
             // Compare authoring content, not the archive UUID or revision counter.
             for(Revision existing:list())if(sameContent(original,existing.project))return load(existing.project.id);
-            DialProject project=new DialProject(UUID.randomUUID().toString(),0,original.name,original.background,original.elements);
+            DialProject project=new DialProject(UUID.randomUUID().toString(),0,original.name,original.background,original.elements,original.analogClock,original.timeColon,original.analogStyle);
             project.validate(true);byte[] sourceBytes=incoming.sourceBytes();
             if(sourceBytes.length>DialImageNormalizer.MAX_BYTES||!project.background.sha256.equals(DialImageNormalizer.hash(sourceBytes)))throw new IOException("Источник проекта не прошёл проверку");
             File stored=source(project.background.sha256);
@@ -92,18 +92,19 @@ final class DialProjectRepository {
             verifySource(stored,project.background);
             // The archive's preview is untrusted. Rebuild from its exact normalized source and authoring crop.
             sourceBitmap=loadSource(project.background);background=DialImageNormalizer.renderBackground(sourceBitmap,project.background);
-            quantized=Gt01PgfCodec.quantizedPreview(background);preview=DialEditorView.preview(project,quantized);
+            quantized=Gt01PgfCodec.quantizedPreview(background);preview=DialEditorView.preview(project,quantized,forNeo,true);
             return save(project,preview);
         }catch(OutOfMemoryError error){throw new IOException("Недостаточно памяти для импорта; выберите меньший проект",error);}
         finally{if(preview!=null)preview.recycle();if(quantized!=null)quantized.recycle();if(background!=null)background.recycle();if(sourceBitmap!=null)sourceBitmap.recycle();}
     }
-    private static boolean sameContent(DialProject a,DialProject b) {
-        if(!a.name.equals(b.name)||a.background==null||b.background==null||a.elements.size()!=b.elements.size())return false;
+    static boolean sameContent(DialProject a,DialProject b) {
+        if(a.analogClock!=b.analogClock||a.timeColon!=b.timeColon||!a.analogStyle.equals(b.analogStyle)
+                ||!a.name.equals(b.name)||a.background==null||b.background==null||a.elements.size()!=b.elements.size())return false;
         DialProject.Background x=a.background,y=b.background;
         if(!x.sha256.equals(y.sha256)||x.width!=y.width||x.height!=y.height||x.x!=y.x||x.y!=y.y||x.size!=y.size)return false;
         for(int i=0;i<a.elements.size();i++){
             DialProject.Element p=a.elements.get(i),q=b.elements.get(i);
-            if(!p.id.equals(q.id)||p.x!=q.x||p.y!=q.y||p.width!=q.width||p.height!=q.height||p.argb!=q.argb)return false;
+            if(!p.id.equals(q.id)||p.x!=q.x||p.y!=q.y||p.width!=q.width||p.height!=q.height||p.argb!=q.argb||p.fontPixels!=q.fontPixels||p.captionPixels!=q.captionPixels||!p.caption.equals(q.caption))return false;
         }
         return true;
     }
@@ -132,6 +133,9 @@ final class DialProjectRepository {
     }
     synchronized Revision load(String id) throws Exception {
         return loadRevision(id,currentRevision(id));
+    }
+    synchronized Revision latestMetadata(String id) throws Exception {
+        return loadMetadata(id,currentRevision(id));
     }
     private int currentRevision(String id) throws Exception {
         requireVisible(id);

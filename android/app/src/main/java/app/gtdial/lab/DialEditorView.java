@@ -21,7 +21,7 @@ final class DialEditorView extends View {
     private Bitmap background;
     private String selectedId;
     private boolean cropMode;
-    private boolean guides=true;
+    private boolean guides=true,neoMode;
     private int surface=Color.rgb(35,35,35);
     private Listener listener;
     private float downX,downY,lastX,lastY;
@@ -31,6 +31,7 @@ final class DialEditorView extends View {
     }
     void listener(Listener listener) {this.listener=listener;}
     void presentation(boolean guides,int surface){this.guides=guides;this.surface=surface;invalidate();}
+    void neoMode(boolean enabled){neoMode=enabled;invalidate();}
     void bind(DialProject project,Bitmap background,String selectedId,boolean cropMode) {
         this.project=project;this.background=background;this.selectedId=selectedId;this.cropMode=cropMode;invalidate();
     }
@@ -38,27 +39,32 @@ final class DialEditorView extends View {
         super.onDraw(canvas);canvas.drawColor(surface);
         DialCanvasTransform t=new DialCanvasTransform(getWidth(),getHeight());
         canvas.save();canvas.translate(t.left,t.top);canvas.scale(t.scale,t.scale);
-        render(canvas,project,background,guides,selectedId);canvas.restore();
+        render(canvas,project,background,guides,selectedId,true,neoMode,true);canvas.restore();
     }
     static Bitmap preview(DialProject project,Bitmap background) {
+        return preview(project,background,false,false);
+    }
+    static Bitmap preview(DialProject project,Bitmap background,boolean neoMode,boolean showCaptions) {
         Bitmap bitmap=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(bitmap);canvas.drawColor(Color.BLACK);
-        render(canvas,project,background,false,null);return bitmap;
+        render(canvas,project,background,false,null,neoMode,neoMode,showCaptions);return bitmap;
     }
-    private static void render(Canvas canvas,DialProject project,Bitmap background,boolean guides,String selection) {
+    private static void render(Canvas canvas,DialProject project,Bitmap background,boolean guides,String selection,boolean localizedWeekday,boolean neoMode,boolean showCaptions) {
         Paint p=new Paint(3);Path circle=new Path();circle.addCircle(233,233,233,Path.Direction.CW);
         canvas.save();canvas.clipPath(circle);canvas.drawColor(Color.BLACK);
         if(background!=null)canvas.drawBitmap(background,0,0,p);p.setTypeface(Typeface.DEFAULT);
+        if(showCaptions)try{DialCaptionRenderer.draw(canvas,project,neoMode);}catch(java.io.IOException invalid){/* Editor reports invalid placement. */}
         for(DialProject.Element e:project.elements) {
             DialRuntimeProfile.Field f=DialRuntimeProfile.field(e.id);
-            p.setStyle(Paint.Style.FILL);p.setColor(e.argb);p.setTextSize(f.fontPixels);
+            p.setStyle(Paint.Style.FILL);p.setColor(e.argb);p.setTextSize(e.fontPixels);
             // Android approximation of donor alignment. Exact raw PLB property stays in the profile.
             int align=f.align&7;
             p.setTextAlign(align==2?Paint.Align.RIGHT:align==4?Paint.Align.CENTER:Paint.Align.LEFT);
             float textX=align==2?e.x+e.width:align==4?e.x+e.width/2f:e.x;
             Paint.FontMetrics metrics=p.getFontMetrics();
             canvas.save();canvas.clipRect(e.x,e.y,e.x+e.width,e.y+e.height);
-            canvas.drawText(f.example,textX,e.y+e.height/2f-(metrics.ascent+metrics.descent)/2,p);canvas.restore();
+            String example=localizedWeekday&&"TIME_W".equals(e.id)?"ПН":f.example;
+            canvas.drawText(example,textX,e.y+e.height/2f-(metrics.ascent+metrics.descent)/2,p);canvas.restore();
             if(guides) {
                 boolean overlap=false;for(DialProject.Element other:project.elements)
                     if(other!=e&&e.overlaps(other)){overlap=true;break;}
@@ -72,8 +78,29 @@ final class DialEditorView extends View {
                 }
             }
         }
+        if(project.analogClock)drawAnalogExample(canvas,p,neoMode,project.analogStyle);
         canvas.restore();
         if(guides){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(Color.LTGRAY);canvas.drawCircle(233,233,232.5f,p);}
+    }
+    private static void drawAnalogExample(Canvas canvas,Paint paint,boolean neoMode,DialAnalogStyle style){
+        // Illustrative 12:34:56 at the native centre of the selected model.
+        float x=neoMode?233:302,y=233;
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        drawHand(canvas,paint,x,y,17.4667f,neoMode?130:113,7,handColor(style,DialAnalogStyle.Part.HOUR,Color.WHITE));
+        drawHand(canvas,paint,x,y,209.6f,neoMode?165:143,5,handColor(style,DialAnalogStyle.Part.MINUTE,Color.WHITE));
+        drawHand(canvas,paint,x,y,336,neoMode?229:162,2,handColor(style,DialAnalogStyle.Part.SECOND,neoMode?0xffdedade:0xff9f9f9f));
+        paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);
+        canvas.drawCircle(x,y,5,paint);
+    }
+    private static int handColor(DialAnalogStyle style,DialAnalogStyle.Part part,int base){
+        int tint=style.color(part);
+        if(tint==0)return base;
+        return Color.rgb(Color.red(base)*Color.red(tint)/255,Color.green(base)*Color.green(tint)/255,Color.blue(base)*Color.blue(tint)/255);
+    }
+    private static void drawHand(Canvas canvas,Paint paint,float x,float y,float angle,float length,int width,int color){
+        canvas.save();canvas.rotate(angle,x,y);paint.setStrokeWidth(width);paint.setColor(color);
+        canvas.drawLine(x,y,x,y-length,paint);canvas.restore();
     }
     @Override public boolean onTouchEvent(MotionEvent event) {
         if(listener==null||!guides)return false;DialCanvasTransform t=new DialCanvasTransform(getWidth(),getHeight());

@@ -123,6 +123,12 @@ final class ReportExporter {
         JSONObject manifest=new JSONObject();ExpansionModels.put(manifest,"schemaVersion",1);ExpansionModels.put(manifest,"createdAtMillis",System.currentTimeMillis());ExpansionModels.put(manifest,"diagnosticQueueFlushed",flushed);ExpansionModels.put(manifest,"operationStorageState",OperationJournal.get(context).storageState());ExpansionModels.put(manifest,"connectionEpisode",OperationJournal.get(context).connectionSummary());
         JSONArray sources=new JSONArray();int omitted=0;long remaining=24L*1024*1024;
         List<LocalDiagnosticEntry> localEntries=localDiagnostics(context,manifest,sources);
+        byte[] notificationMetadata=NotificationDiagnostics.snapshot(context).toString(2).getBytes(StandardCharsets.UTF_8);
+        JSONObject notificationSource=new JSONObject().put("name","notification-forwarding.json");
+        sources.put(notificationSource);
+        if(notificationMetadata.length<=65536)addLocalEntry(localEntries,new LocalDiagnosticEntry(null,
+            "notification-forwarding.json",notificationMetadata,65536,notificationSource));
+        else notificationSource.put("status","LIMIT").put("copiedBytes",0);
         File operations=null;
         try{operations=OperationJournal.get(context).export();}catch(Exception e){ExpansionModels.put(manifest,"operationSnapshotError",e.getClass().getSimpleName());}
         List<File> files=new ArrayList<>();

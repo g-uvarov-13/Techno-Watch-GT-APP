@@ -24,3 +24,10 @@ GEMINI.md
 docs/tasks/
 docs/project-orchestration.md
 **/telemetry_*.md
+
+# Device captures and Git backups
+*.bundle
+*.pcap
+*.pcapng
+*.btsnoop
+btsnoop_hci.log*

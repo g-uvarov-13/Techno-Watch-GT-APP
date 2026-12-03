@@ -10,6 +10,12 @@ final class ActivitySnapshot {
     final int steps, calorie, distance;
     final long receivedAt;
     private ActivitySnapshot(int s, int c, int d) { steps=s; calorie=c; distance=d; receivedAt=System.currentTimeMillis(); }
+    private ActivitySnapshot(int s,int c,int d,long at){steps=s;calorie=c;distance=d;receivedAt=at;}
+    static ActivitySnapshot fromNeo(app.chasovoy.neodiag.NeoSession.Snapshot snapshot){
+        if(snapshot==null||snapshot.steps<0||snapshot.calorieRaw<0||snapshot.distanceRaw<0||snapshot.receivedAt<=0)
+            throw new IllegalArgumentException("Invalid Neo activity snapshot");
+        return new ActivitySnapshot(snapshot.steps,snapshot.calorieRaw,snapshot.distanceRaw,snapshot.receivedAt);
+    }
     static ActivitySnapshot parse(byte[] bytes) throws Exception {
         if (bytes == null || bytes.length > 32 * 1024) throw new IllegalArgumentException("activity response size");
         String raw=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();

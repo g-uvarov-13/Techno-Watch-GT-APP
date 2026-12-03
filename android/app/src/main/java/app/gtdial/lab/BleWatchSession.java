@@ -1,5 +1,7 @@
 package app.gtdial.lab;
 
+import app.chasovoy.neodiag.BleTransportLease;
+
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
@@ -34,6 +36,12 @@ import java.security.MessageDigest;
 
 final class BleWatchSession {
     interface Listener {
+        default void onNeoDialAttempt(String attemptId) {}
+        default void onNeoDialCurrent(app.chasovoy.neodiag.NeoOrdinaryDialPackage current) {}
+        default void onNeoDialFinished(String attemptId,boolean success,String reason) {}
+        default void onWatchCandidates(long generation,java.util.List<WatchDiscovery.Candidate> candidates) {}
+        default void onNeoSnapshot(app.chasovoy.neodiag.NeoSession.Snapshot snapshot) {}
+        default void onNeoHealthFinished(long requestedAt,int count) {}
         void onState(String state);
         void onLog(String message);
         void onWatchFound(String name, String address);
@@ -88,7 +96,7 @@ final class BleWatchSession {
         mainHandler.post(()->{
             if(!weatherDeliveryReady()||!WeatherDeliveryController.prepareAutomaticWeekly(context,gatt.getDevice().getAddress(),delivery)){listener.onLog("WEATHER_DELIVERY automatic deferred=busy_or_weekly_policy");accepted.accept(false);return;}
             WeatherDeliveryController.WeeklyStatus weekly=WeatherDeliveryController.weeklyStatus(context);String device=gatt.getDevice().getAddress();
-            if(!weatherDeliveryReady()||!"READY".equals(weekly.status)||!weekly.matches(device,delivery,WeatherDeliveryController.hold(context))||!delivery.selectionIdentity.equals(WeatherDeliveryController.selectionIdentity(sessionPreferences()))){accepted.accept(false);return;}
+            if(!weatherDeliveryReady()||!weekly.acceptsAutomaticClaim()||!weekly.matches(device,delivery,WeatherDeliveryController.hold(context))||!delivery.selectionIdentity.equals(WeatherDeliveryController.selectionIdentity(sessionPreferences()))){accepted.accept(false);return;}
             startWeatherSession(delivery.snapshot,delivery.city,false,delivery,true,true);accepted.accept(true);
         });
     }
@@ -106,7 +114,7 @@ final class BleWatchSession {
         if(gatt==null||txCharacteristic==null||protocolProbe==null||!replayReady){state("Подключите часы и дождитесь готовности");return;}
         WeatherDeliveryController.Hold activeHold=WeatherDeliveryController.hold(context);
         WeatherDeliveryController.WeeklyStatus weekly=WeatherDeliveryController.weeklyStatus(context);
-        boolean weeklyRequested=automatic&&includeForecast&&delivery!=null&&"READY".equals(weekly.status)&&weekly.matches(gatt.getDevice().getAddress(),delivery,activeHold);
+        boolean weeklyRequested=automatic&&includeForecast&&delivery!=null&&weekly.acceptsAutomaticClaim()&&weekly.matches(gatt.getDevice().getAddress(),delivery,activeHold);
         if(weekly.enabled&&!restore&&!weeklyRequested){listener.onWeatherSendFinished(false,"SAFE_PREWRITE: WEEKLY_HOLD blocks this writer");return;}
         if(activeHold!=null&&(!restore&&!weeklyRequested||!activeHold.valid()||!gatt.getDevice().getAddress().equals(activeHold.device))){listener.onWeatherSendFinished(false,"SAFE_PREWRITE: FULL_EXPERIMENT_HOLD blocks this writer");return;}
         if(weatherWriteSessionUsed){state("Эксперимент погоды уже запускался; переподключите часы");return;}
@@ -303,6 +311,8 @@ final class BleWatchSession {
     private final HandlerThread sessionThread;
     private final Handler mainHandler;
     private final Runnable scanTimeout = this::onScanTimeout;
+    private long transportToken;
+    private boolean suspendedForNeo;
     private BluetoothLeScanner scanner;
     private BluetoothGatt gatt;
     private android.bluetooth.BluetoothDevice foundDevice;
@@ -373,6 +383,7 @@ final class BleWatchSession {
     private long lastWatchRxElapsed=-1,lastAcceptedTxElapsed=-1;
     private AlbumStageProtocol dynamicDialProtocol;
     private NotificationSessionProtocol notificationProtocol;
+    private String notificationSourcePackage="";
     private boolean notificationsPending;
     private boolean dynamicDialSessionUsed;
     private String replayState="Готово к поиску";
@@ -393,6 +404,7 @@ final class BleWatchSession {
         this.context = context.getApplicationContext();
         this.listener = listener;
         ordinarySync=new OrdinarySyncController(sessionPreferences());
+        transportToken=BleTransportLease.acquireGt(0);
         sessionThread=new HandlerThread("gt01-session");sessionThread.start();mainHandler=new Handler(sessionThread.getLooper());
     }
     private android.content.SharedPreferences sessionPreferences(){return context.getSharedPreferences("gt_dial_preferences",Context.MODE_PRIVATE);}
@@ -400,6 +412,7 @@ final class BleWatchSession {
     private boolean sessionIdle(){return SessionRecoveryPolicy.IDLE.equals(sessionPreferences().getString("session.marker",SessionRecoveryPolicy.STOPPED));}
     private boolean beginProtocolOperation(){return beginProtocolOperation("PROTECTED");}
     private boolean beginProtocolOperation(String kind){
+        if(suspendedForNeo||!BleTransportLease.ownsGt(transportToken))return false;
         if(directInstallRequest!=null)return false;
         if(commandsQuarantined||!actualConnected||txLedgerUnreliable||!sessionIdle()||gatt==null)return false;
         String address=sessionPreferences().getString("verified_device_address",null);
@@ -475,6 +488,7 @@ final class BleWatchSession {
     private void setupFailed(int status,boolean retry){OperationJournal.get(context).connectionFailure(setupPhase,status,false);logSetup("failed",status);if(directInstallRequest!=null)finishDirectInstall(false,"CONNECTION_NOT_READY");else if(!retry||!queueFreshReconnect()){terminalStopped();closeGatt();}}
     void recoverPersistedSession(){
         if(Looper.myLooper()!=mainHandler.getLooper()){mainHandler.post(this::recoverPersistedSession);return;}
+        if(suspendedForNeo||!BleTransportLease.ownsGt(transportToken))return;
         android.content.SharedPreferences settings=sessionPreferences();
         String address=settings.getString("verified_device_address",null);
         if(!SessionRecoveryPolicy.mayRecover(settings.getBoolean("session.userEnabled",false),address,settings.getString("session.marker",SessionRecoveryPolicy.STOPPED),settings.getString("session.operation-kind","UNKNOWN"),hasRequiredPermissions()))return;
@@ -538,10 +552,19 @@ final class BleWatchSession {
         if(gatt==null||txCharacteristic==null||protocolProbe==null){notificationsPending=false;NotificationForwardingService.clearPending();return;}
         if(protocolProbe.isRunning()||weatherReadProtocol!=null&&weatherReadProtocol.isRunning()||weatherSessionProtocol!=null&&weatherSessionProtocol.isRunning()||stageProtocol!=null||dynamicDialProtocol!=null)return;
         android.content.SharedPreferences settings=context.getSharedPreferences("gt_dial_preferences",Context.MODE_PRIVATE);
-        if(!settings.getBoolean("notification.forwarding.enabled",false)){notificationsPending=false;NotificationForwardingService.clearPending();return;}
-        NotificationRequest next=NotificationForwardingService.drainPending();
+        AppPreferences preferences=new AppPreferences(context);
+        if(preferences.activeFamily()!=WatchDiscovery.Family.GT||!preferences.savedDevice().equals(replayAddress)
+                ||!settings.getBoolean("notification.forwarding.enabled",false)
+                ||!androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.getPackageName())){
+            notificationsPending=false;NotificationForwardingService.clearPending();return;
+        }
+        NotificationRequest next;
+        do{next=NotificationForwardingService.drainPending();}
+        while(next!=null&&(!next.matchesDestination("GT",replayAddress)||!preferences.notificationPackages().contains(next.packageName)));
         if(next==null){notificationsPending=false;return;}
-        if(!beginProtocolOperation("NOTIFICATION")){notificationsPending=false;state("Не удалось безопасно начать уведомление");return;}
+        if(!beginProtocolOperation("NOTIFICATION")){NotificationDiagnostics.event(context,"GT",next.packageName,"BLE_START_REJECTED");notificationsPending=false;state("Не удалось безопасно начать уведомление");return;}
+        notificationSourcePackage=next.packageName;
+        NotificationDiagnostics.event(context,"GT",notificationSourcePackage,"BLE_STARTED");
         notificationProtocol.start(next);
     }
     private void scheduleActivityPoll(boolean first){
@@ -560,6 +583,10 @@ final class BleWatchSession {
     @SuppressLint("MissingPermission")
     void startScan() {
         if(Looper.myLooper()!=mainHandler.getLooper()){mainHandler.post(this::startScan);return;}
+        long acquired = BleTransportLease.acquireGt(transportToken);
+        if (acquired == 0) { state("Bluetooth используется Watch Neo"); return; }
+        transportToken = acquired;
+        suspendedForNeo = false;
         if (!hasRequiredPermissions()) {
             state("Нужно разрешение Bluetooth");
             return;
@@ -590,9 +617,17 @@ final class BleWatchSession {
         mainHandler.postDelayed(scanTimeout, SCAN_TIMEOUT_MS);
     }
 
+    void selectCandidate(android.bluetooth.BluetoothDevice device,String name,Runnable selected) {
+        mainHandler.post(()->{foundDevice=device;watchFound(name,device.getAddress());mainHandler.post(selected);});
+    }
+
     @SuppressLint("MissingPermission")
     void connectFoundWatch() {
         if(Looper.myLooper()!=mainHandler.getLooper()){mainHandler.post(this::connectFoundWatch);return;}
+        long acquired = BleTransportLease.acquireGt(transportToken);
+        if (acquired == 0) { state("Bluetooth используется Watch Neo"); return; }
+        transportToken = acquired;
+        suspendedForNeo = false;
         if (!hasRequiredPermissions() || foundDevice == null) {
             state("Сначала найдите часы");
             if(directInstallRequest!=null)finishDirectInstall(false,"CONNECTION_NOT_READY");
@@ -614,6 +649,41 @@ final class BleWatchSession {
         try{OperationJournal.get(context).connectionAttempt();gatt=foundDevice.connectGatt(context,false,gattCallback,android.bluetooth.BluetoothDevice.TRANSPORT_LE);startSetupWatchdog();}
         catch(SecurityException e){terminalStopped();closeGatt();state("Разрешение Bluetooth отозвано");}
         catch(RuntimeException e){setupFailed(-1,true);}
+    }
+
+    /** Transfers ownership only after the GT thread has stopped and closed its transport. */
+    void prepareNeo(java.util.function.LongConsumer granted, java.util.function.Consumer<String> refused) {
+        mainHandler.post(() -> {
+            if (operationRunning() || directInstallRequest != null || pendingPhoneTime != null
+                    || localPreparation != null || gatt != null && !initialReadsComplete) {
+                refused.accept("Дождитесь завершения операции с GT");
+                return;
+            }
+            if (!sessionPreferences().edit().putBoolean("session.userEnabled", false).commit()) {
+                refused.accept("Не удалось сохранить отключение GT");
+                return;
+            }
+            suspendedForNeo = true;
+            long previousEpoch = rxEpoch;
+            try {
+                disconnect();
+                notificationsPending = false;
+                NotificationForwardingService.clearPending();
+                if (gatt != null || scanning || rxEpoch == previousEpoch) {
+                    refused.accept("Не удалось закрыть соединение GT");
+                    return;
+                }
+                long grant = BleTransportLease.grantNeo(transportToken);
+                if (grant == 0) {
+                    refused.accept("Bluetooth занят другой сессией");
+                    return;
+                }
+                transportToken = 0;
+                granted.accept(grant);
+            } catch (RuntimeException e) {
+                refused.accept("Не удалось закрыть соединение GT");
+            }
+        });
     }
 
     @SuppressLint("MissingPermission")
@@ -1152,6 +1222,8 @@ final class BleWatchSession {
         transportCleanup=recoverable;
         if(!recoverable)terminalStopped();
         closeGatt();transportCleanup=false;
+        BleTransportLease.release(transportToken);
+        transportToken = 0;
         sessionThread.quitSafely();
     }
 
@@ -1283,6 +1355,7 @@ final class BleWatchSession {
     }
     @SuppressLint("MissingPermission")
     private void reconnectIfIdle(){
+        if(suspendedForNeo||!BleTransportLease.ownsGt(transportToken))return;
         if(directInstallRequest!=null)return;
         if(!reconnectWaiting()||manualDisconnect||operationRunning()||gatt!=null||reconnectCleanup!=null)return;
         if(!hasRequiredPermissions()){terminalStopped();return;}
@@ -1511,7 +1584,7 @@ final class BleWatchSession {
                     frame->callbackGatt==gatt&&writeTx(callbackGatt,frame),
                     prior->context.getSharedPreferences("gt_dial_preferences",Context.MODE_PRIVATE).edit().putInt("notification.previous-enable",prior).putLong("notification.previous-enable-at",System.currentTimeMillis()).commit(),
                     listener::onLog,
-                    success->{terminalOperation(success);if(!success){notificationsPending=false;NotificationForwardingService.clearPending();state("Уведомления остановлены; отправьте журнал");}else {sessionPreferences().edit().putLong("notification.last-ack-at",System.currentTimeMillis()).apply();listener.onLog("NOTIFICATION watch command acknowledged");mainHandler.post(BleWatchSession.this::maybeSendNotification);}},
+                    success->{NotificationDiagnostics.event(context,"GT",notificationSourcePackage,success?"WATCH_COMMAND_ACK":"BLE_FAILED");notificationSourcePackage="";terminalOperation(success);if(!success){notificationsPending=false;NotificationForwardingService.clearPending();state("Уведомления остановлены; отправьте журнал");}else {sessionPreferences().edit().putLong("notification.last-ack-at",System.currentTimeMillis()).apply();listener.onLog("NOTIFICATION watch command acknowledged");mainHandler.post(BleWatchSession.this::maybeSendNotification);}},
                     new NotificationSessionProtocol.Scheduler(){public void schedule(Runnable r,long delay){mainHandler.postDelayed(r,delay);}public void cancel(Runnable r){mainHandler.removeCallbacks(r);}},
                     Math.min(509,Math.max(23,negotiatedMtu-3)));
             if(directInstallRequest!=null){directConnecting=false;pumpDirectInstall();return;}
@@ -1547,6 +1620,7 @@ final class BleWatchSession {
     }
     @SuppressLint("MissingPermission")
     private boolean writeTx(BluetoothGatt callbackGatt,byte[] value,long weatherGeneration,int chunk){
+        if(suspendedForNeo||!BleTransportLease.ownsGt(transportToken))return false;
         if (commandsQuarantined||!actualConnected||txLedgerUnreliable||callbackGatt != gatt || txCharacteristic == null || SessionRecoveryPolicy.STOPPED.equals(sessionPreferences().getString("session.marker",SessionRecoveryPolicy.STOPPED))) return false;
         UUID uuid=txCharacteristic.getUuid();boolean accepted;operationTxAttempted=true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

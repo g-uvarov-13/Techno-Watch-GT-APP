@@ -51,6 +51,8 @@ final class ExpansionUiController {
         void redraw();void tab(int id);String device();boolean ready();void share(File file,String type);
         void readActivity();void readHeart();void readSpo2();void readSleep();void readSports();void readAlarms();void writeAlarm(AlarmTransferPlan plan);void exportDiagnostics();void weatherDiagnostics();
         void clearWorkoutDraft();
+        default boolean neoConnected(){return false;}
+        default app.chasovoy.neodiag.NeoSession.Snapshot neoSnapshot(){return null;}
     }
     private static final class Route {
         final String screen,arg;Route(String screen,String arg){this.screen=screen;this.arg=arg;}
@@ -117,7 +119,7 @@ final class ExpansionUiController {
         final boolean loadStrengthMonth=workoutRoute!=null&&"strength_progress".equals(workoutRoute.screen);
         store.submit(()->{if(scan)importer.scan();Data next=new Data();next.detailWorkoutId=detailWorkout;Set<String> sources=new java.util.LinkedHashSet<>(store.devices());sources.addAll(activityStore.devices());next.devices=new ArrayList<>(sources);next.suppressed=store.healthImportSuppressed();String exact=source;if(exact.isEmpty()&&next.devices.size()==1)exact=next.devices.get(0);next.selectedDevice=exact;
             if(!exact.isEmpty()){ArrayList<ActivityHistoryEntry> daily=new ArrayList<>();for(String day:activityStore.observedDays(exact)){ActivityHistoryEntry r=activityStore.latestByDay(exact,day);if(r!=null)daily.add(r);}next.days=daily;next.points=activityStore.observationsForDay(exact,selected.toString());next.todayPoints=selected.equals(LocalDate.now())?next.points:activityStore.observationsForDay(exact,LocalDate.now().toString());if(!daily.isEmpty())next.latestPoints=activityStore.observationsForDay(exact,daily.get(0).phoneDay);
-                for(String dataset:new String[]{"heart","sleep","spo2","sports","sports_graph","sports_spo2","sports_pace","sports_section_run","sports_section_swim"}){List<ExpansionModels.HealthRecord> range=store.health(exact,dataset,selectedFrom,selectedTo);Set<String> ids=new HashSet<>();for(ExpansionModels.HealthRecord record:range)ids.add(record.id);for(ExpansionModels.HealthRecord record:store.health(exact,dataset,0,253402300799L,256,0))if(ids.add(record.id))range.add(record);range.sort(java.util.Comparator.comparingLong(r->r.tsSeconds));next.health.put(dataset,range);}next.watchAlarms=AlarmProtocol.savedSnapshot(activity,exact);}
+                for(String dataset:new String[]{"heart","sleep","sleep_neo_relative","spo2","sports","sports_graph","sports_spo2","sports_pace","sports_section_run","sports_section_swim"}){List<ExpansionModels.HealthRecord> range=store.health(exact,dataset,selectedFrom,selectedTo);Set<String> ids=new HashSet<>();for(ExpansionModels.HealthRecord record:range)ids.add(record.id);for(ExpansionModels.HealthRecord record:store.health(exact,dataset,0,253402300799L,256,0))if(ids.add(record.id))range.add(record);range.sort(java.util.Comparator.comparingLong(r->r.tsSeconds));next.health.put(dataset,range);}next.watchAlarms=AlarmProtocol.savedSnapshot(activity,exact);}
             next.current=recorder.current();next.workouts=store.list("workouts");next.manual=store.list("manual_entries");next.alarms=store.list("alarm_drafts");next.alarmTransfers=store.alarmTransferStates();
             Set<String> workoutIds=new HashSet<>();if(next.current!=null)workoutIds.add(next.current.optString("id"));if(!detailWorkout.isEmpty())workoutIds.add(detailWorkout);
             for(String workoutId:workoutIds){List<JSONObject> entries=strengthDiary.entries(workoutId);next.strengthEntries.put(workoutId,entries);for(JSONObject entry:entries)next.strengthSets.put(entry.optString("id"),strengthDiary.sets(entry.optString("id")));next.workoutObservations.put(workoutId,store.diaryRows("workout_observations",workoutId));}
@@ -195,10 +197,15 @@ final class ExpansionUiController {
         title.addView(ui.heading(tx("Активность")),new LinearLayout.LayoutParams(0,-2,1));
         title.addView(ui.label(date.format(DateTimeFormatter.ofPattern("d MMMM",displayLocale())),12,ui.muted));
         p.addView(title,ui.fillWrap(0,8));dateControls(p);periodControls(p);if(!readFeedback.isEmpty())note(p,readFeedback);
-        if(data.days.isEmpty()&&data.health.values().stream().allMatch(List::isEmpty)){
+        if(data.days.isEmpty()&&data.health.values().stream().allMatch(List::isEmpty)&&host.neoConnected()){
+            app.chasovoy.neodiag.NeoSession.Snapshot snapshot=host.neoSnapshot();
+            note(p,snapshot==null?tr("Watch Neo подключены. Ожидаю данные часов…","Watch Neo connected. Waiting for watch data…"):
+                tr("Watch Neo подключены · снимок получен ","Watch Neo connected · snapshot received ")+shortTime(snapshot.receivedAt));
+        }else if(data.days.isEmpty()&&data.health.values().stream().allMatch(List::isEmpty)){
             note(p,tr("Сохранённых показателей пока нет.","No saved measurements yet."));
             primary(p,host.ready()?tr("Обновить шаги","Refresh steps"):tr("Подключить часы","Connect watch"),host.ready()?host::readActivity:()->host.tab(3));
         }
+        if(host.neoConnected())refreshAction(p,tr("Обновить шаги","Refresh steps"),host::readActivity);
         List<String> shown=new ArrayList<>();Set<String> selected=prefs.homeCards();
         for(String metric:new String[]{"steps","calorie","heart","sleep","spo2","weight"})if(selected.contains(metric)&&(!"weight".equals(metric)||hasWeight()))shown.add(metric);
         if(shown.isEmpty())note(p,tx("Выберите показатели в Настройках / Карточки активности."));
@@ -229,13 +236,21 @@ final class ExpansionUiController {
         c.addView(valueRow,ui.fillWrap(0,5));
         
         TextView caption=ui.label(reading.caption,11,ui.muted);c.addView(caption,ui.fillWrap(0,4));
-        HealthChartView chart=new HealthChartView(activity,ui,reading.style,reading.from,reading.to,unit(metric),reading.points,true);c.addView(chart,new LinearLayout.LayoutParams(-1,ui.dp("steps".equals(metric)&&period!=1?110:60)));
+        if(!("steps".equals(metric)&&currentNeoSnapshot()!=null)){
+            HealthChartView chart=new HealthChartView(activity,ui,reading.style,reading.from,reading.to,unit(metric),reading.points,true);c.addView(chart,new LinearLayout.LayoutParams(-1,ui.dp("steps".equals(metric)&&period!=1?110:60)));
+        }
         c.setContentDescription(metricName(metric)+", "+reading.value+" "+reading.unit+", "+reading.caption);
         ui.touchTarget(c);c.setOnClickListener(v->go(2,"metric",metric));
         return c;
     }
     private CardReading periodReading(String metric){
         CardReading result=new CardReading();result.day=date;result.from=ExpansionModels.start(periodStart(),ZoneId.systemDefault());result.to=ExpansionModels.start(periodEnd(),ZoneId.systemDefault());
+        app.chasovoy.neodiag.NeoSession.Snapshot snapshot=currentNeoSnapshot();
+        if("steps".equals(metric)&&snapshot!=null){
+            result.value=number(snapshot.steps);result.unit=tx("шагов");
+            result.caption=tr("Снимок Neo · ","Neo snapshot · ")+shortTime(snapshot.receivedAt);
+            return result;
+        }
         result.caption=tr("Нет записей за период","No records in this period");
         result.points="weight".equals(metric)?weightPoints(result.from,result.to):chartPoints(metric,result.from,result.to,period!=1);
         if("steps".equals(metric)||"calorie".equals(metric)){
@@ -244,7 +259,17 @@ final class ExpansionUiController {
             else if(!result.points.isEmpty()){double sum=0;for(HealthChartView.Point point:result.points)sum+=point.value;result.value=number(Math.round(sum));result.caption=tr("Дней с записями: ","Recorded days: ")+result.points.size()+" / "+java.time.temporal.ChronoUnit.DAYS.between(periodStart(),periodEnd());}
             result.unit="steps".equals(metric)?tx("шагов"):tr("исх. ед.","raw units");
         }else if("sleep".equals(metric)){
-            if(period==1){ExpansionModels.HealthRecord night=latestHealth("sleep",date);if(night!=null){result.value=sleepDuration(night.data.optLong("asleepSeconds"));result.caption=tr("Сохранённый интервал","Saved interval");result.from=night.data.optLong("enter")*1000;result.to=night.data.optLong("exit")*1000;result.points=sleepPoints(night,result.from,result.to);result.style=HealthChartView.Style.SLEEP;}}
+            if(period==1){
+                ExpansionModels.HealthRecord night=latestHealth("sleep",date);
+                if(night!=null){result.value=sleepDuration(night.data.optLong("asleepSeconds"));result.caption=tr("Сохранённый интервал","Saved interval");result.from=night.data.optLong("enter")*1000;result.to=night.data.optLong("exit")*1000;result.points=sleepPoints(night,result.from,result.to);result.style=HealthChartView.Style.SLEEP;}
+                else {
+                    ExpansionModels.HealthRecord neoNight=neoSleepNight(date);
+                    if(neoNight!=null){
+                        result.value=sleepDuration(neoNight.data.optLong("asleep_seconds"));
+                        result.caption=tr("Завершённые интервалы сна Watch Neo","Closed sleep intervals from Watch Neo");
+                    }
+                }
+            }
             else if(!result.points.isEmpty()){double sum=0;for(HealthChartView.Point point:result.points)sum+=point.value;result.value=sleepDuration(Math.round(sum/result.points.size()*3600));result.caption=tr("Среднее · интервалов: ","Mean · intervals: ")+result.points.size();result.style=HealthChartView.Style.BARS;}
         }else if(!result.points.isEmpty()){
             if("weight".equals(metric)||period==1){HealthChartView.Point last=result.points.get(result.points.size()-1);result.value=format(last.value);result.caption=tr("Последняя запись · ","Last record · ")+shortTime(last.time);}
@@ -253,6 +278,11 @@ final class ExpansionUiController {
         }
         if(period!=1&&("heart".equals(metric)||"spo2".equals(metric)))result.style=HealthChartView.Style.DAILY_RANGE;
         return result;
+    }
+    private app.chasovoy.neodiag.NeoSession.Snapshot currentNeoSnapshot(){
+        app.chasovoy.neodiag.NeoSession.Snapshot snapshot=host.neoSnapshot();
+        if(snapshot==null||snapshot.steps<0||period!=1||!date.equals(LocalDate.now())||day(date)!=null||!snapshot.deviceAddress.equals(host.device()))return null;
+        return Instant.ofEpochMilli(snapshot.receivedAt).atZone(ZoneId.of(snapshot.phoneZoneId)).toLocalDate().equals(date)?snapshot:null;
     }
     private ExpansionModels.HealthRecord latestHealth(String dataset,LocalDate selected){
         ExpansionModels.HealthRecord latest=null;long newest=-1;
@@ -277,8 +307,17 @@ final class ExpansionUiController {
     }
     private void metric(LinearLayout p,String metric){
         heading(p,metricName(metric));if(!readFeedback.isEmpty())note(p,readFeedback);dateControls(p);periodControls(p);
+        app.chasovoy.neodiag.NeoSession.Snapshot snapshot=currentNeoSnapshot();
+        if("steps".equals(metric)&&snapshot!=null){
+            TextView value=ui.label(number(snapshot.steps)+tx(" шагов"),30,ui.text);value.setTypeface(Typeface.DEFAULT,Typeface.BOLD);p.addView(value,ui.fillWrap(12,4));
+            note(p,tr("Снимок Neo · ","Neo snapshot · ")+shortTime(snapshot.receivedAt));
+            note(p,tr("Источник · TECNO Watch Neo","Source · TECNO Watch Neo"));
+            refreshAction(p,tr("Обновить шаги","Refresh steps"),host::readActivity);
+            return;
+        }
         long from=ExpansionModels.start(periodStart(),ZoneId.systemDefault()),to=ExpansionModels.start(periodEnd(),ZoneId.systemDefault());
         ExpansionModels.HealthRecord night="sleep".equals(metric)&&period==1?latestHealth("sleep",date):null;
+        ExpansionModels.HealthRecord neoNight="sleep".equals(metric)&&period==1?neoSleepNight(date):null;
         if(night!=null){from=night.data.optLong("enter")*1000;to=night.data.optLong("exit")*1000;}
         List<HealthChartView.Point> points="weight".equals(metric)?weightPoints(from,to):night!=null?sleepPoints(night,from,to):chartPoints(metric,from,to,period!=1);
         String value="—",caption=tx("За выбранный период записей нет");
@@ -286,6 +325,10 @@ final class ExpansionUiController {
             if("steps".equals(metric)||"calorie".equals(metric)){double total=0;for(HealthChartView.Point point:points)total=period==1?point.value:total+point.value;value=number(Math.round(total))+("calorie".equals(metric)?"":tx(" шагов"));caption=period==1?tx("Последнее сохранённое значение"):tx("За дни с записями");}
             else if("sleep".equals(metric)){if(night!=null){value=sleepDuration(night.data.optLong("asleepSeconds"));caption=shortTime(from)+" — "+clockTime(to);}else if(period!=1){double total=0;for(HealthChartView.Point point:points)total+=point.value;value=sleepDuration(Math.round(total/points.size()*3600));caption=tx("В среднем по сохранённым интервалам");}}
             else{HealthChartView.Point point=points.get(points.size()-1);value=format(point.value)+" "+unit(metric);caption=("spo2".equals(metric)?tx("Последнее сохранённое измерение · "):tx("Последнее измерение · "))+shortTime(point.time);}
+        }
+        if(neoNight!=null&&points.isEmpty()){
+            value=sleepDuration(neoNight.data.optLong("asleep_seconds"));
+            caption=tr("Завершённые интервалы сна Watch Neo","Closed sleep intervals from Watch Neo");
         }
         TextView mainValue=ui.label(value,30,ui.text);mainValue.setTypeface(Typeface.DEFAULT,Typeface.BOLD);p.addView(mainValue,ui.fillWrap(12,4));note(p,caption);
         if("steps".equals(metric)&&period==1&&day(date)!=null){ActivityHistoryEntry e=day(date);ProgressBar progress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(prefs.stepsGoal());progress.setProgress(Math.min(prefs.stepsGoal(),e.steps));progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ui.accent));p.addView(progress,ui.fillWrap(4,4));note(p,tx("Цель: ")+number(prefs.stepsGoal())+tx(" шагов"));}
@@ -311,14 +354,42 @@ final class ExpansionUiController {
                 for(java.util.Map.Entry<LocalDate,List<HealthChartView.Point>> entry:groups.entrySet()){double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY;for(HealthChartView.Point point:entry.getValue()){low=Math.min(low,point.value);high=Math.max(high,point.value);}LocalDate day=entry.getKey();actual.addView(ui.compactRow(day.format(DateTimeFormatter.ofPattern("d MMM",displayLocale())),format(low)+" — "+format(high)+" "+unit(metric)+tr(" · наблюдений: "," · observations: ")+entry.getValue().size(),()->{date=day;period=1;focusHealthWindow=true;host.redraw();}),ui.fillWrap(3,3));}
             }else actual.addView(ui.label(chart.table(),13,ui.text));
             if(style==HealthChartView.Style.SLEEP)sleepSummary(p,points);
-        }else note(p,tx("Выберите другую дату или обновите показатель с часов."));
+        }else if(neoNight!=null)neoSleepSummary(p,neoNight);
+        else note(p,tx("Выберите другую дату или обновите показатель с часов."));
         if(night!=null&&"PARTIAL".equals(night.pageState))note(p,tx("Часы передали часть записей сна."));
         if("heart".equals(metric))refreshAction(p,tx("Обновить пульс"),host::readHeart);
         else if("spo2".equals(metric))refreshAction(p,tx("Обновить SpO₂"),host::readSpo2);
         else if("sleep".equals(metric))refreshAction(p,tx("Обновить сон"),host::readSleep);
         else if("steps".equals(metric)||"calorie".equals(metric))refreshAction(p,tx("Обновить активность"),host::readActivity);
-        if("spo2".equals(metric)){note(p,tx("Сохранённые измерения с часов. Автообновление каждые 5 минут; кнопка получает записи, а не запускает измерение."));for(ExpansionModels.HealthRecord record:health("spo2"))if(record.tsSeconds*1000L>=from&&record.tsSeconds*1000L<to&&"PARTIAL".equals(record.pageState)){note(p,tx("Получена часть записей SpO₂; полнота истории не подтверждена."));break;}}
+        if("spo2".equals(metric)){note(p,host.neoConnected()?tr("Нажмите «Обновить SpO₂», чтобы получить сохранённые измерения с Watch Neo.","Tap Refresh SpO₂ to read saved measurements from Watch Neo."):tx("Сохранённые измерения с часов. Автообновление каждые 5 минут; кнопка получает записи, а не запускает измерение."));for(ExpansionModels.HealthRecord record:health("spo2"))if(record.tsSeconds*1000L>=from&&record.tsSeconds*1000L<to&&"PARTIAL".equals(record.pageState)){note(p,tx("Получена часть записей SpO₂; полнота истории не подтверждена."));break;}}
         if("calorie".equals(metric))note(p,tx("Значение калорий передано часами. Единица измерения пока не подтверждена."));
+    }
+    private ExpansionModels.HealthRecord neoSleepNight(LocalDate selected){
+        ExpansionModels.HealthRecord latest=null;
+        for(ExpansionModels.HealthRecord record:health("sleep_neo_relative")){
+            if(selected.toString().equals(record.data.optString("night_date"))
+                    &&(latest==null||record.receivedAt>latest.receivedAt))latest=record;
+        }
+        return latest;
+    }
+    private void neoSleepSummary(LinearLayout parent,ExpansionModels.HealthRecord record){
+        JSONArray segments=record.data.optJSONArray("segments");
+        if(segments==null)return;
+        long[] minutes=new long[4];
+        for(int index=0;index<segments.length();index++){
+            JSONObject segment=segments.optJSONObject(index);
+            if(segment==null)continue;
+            int stage=segment.optInt("stage",-1);
+            if(stage>=0&&stage<minutes.length)minutes[stage]+=segment.optInt("duration_minutes");
+        }
+        LinearLayout summary=card(parent);
+        summary.addView(ui.heading(tx("Стадии сна")),ui.fillWrap(0,8));
+        String[] names={tr("Бодрствование","Awake"),tr("Лёгкий сон","Light sleep"),
+            tr("Глубокий сон","Deep sleep"),tr("Быстрый сон","REM sleep")};
+        for(int stage=0;stage<minutes.length;stage++)
+            if(minutes[stage]>0)note(summary,names[stage]+" · "+sleepDuration(minutes[stage]*60));
+        note(summary,tr("Длительности рассчитаны по завершённым интервалам. Полнота истории и точное время стадий не подтверждены.",
+            "Durations are based on closed intervals. History coverage and exact stage times are unconfirmed."));
     }
     private List<HealthChartView.Point> activityPoints(String metric,long from,long to,boolean daily){
         List<HealthChartView.Point> points=new ArrayList<>();

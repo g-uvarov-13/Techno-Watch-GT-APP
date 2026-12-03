@@ -15,28 +15,49 @@ import java.util.List;
 /** Phone receipt-day observations only; never sums cumulative watch values. */
 final class ActivityHistoryStore extends SQLiteOpenHelper {
     static final String SOURCE="svc_dcm_get_target_v1";
+    static final String NEO_SOURCE="neo_moyoung_fee1_v1";
     private static final String TABLE="activity_observations";
     private static final String META="activity_history_settings";
     private static final String[] COLUMNS={"id","device_address","received_at_ms","phone_zone_id",
             "phone_day","steps","calorie_raw","distance_raw","source"};
     private boolean closed;
-    ActivityHistoryStore(Context context){super(context.getApplicationContext(),"activity_history.db",null,1);}
+    ActivityHistoryStore(Context context){super(context.getApplicationContext(),"activity_history.db",null,2);}
     @Override public void onCreate(SQLiteDatabase db){
-        db.execSQL("CREATE TABLE "+TABLE+" (id INTEGER PRIMARY KEY AUTOINCREMENT, device_address TEXT NOT NULL, received_at_ms INTEGER NOT NULL, phone_zone_id TEXT NOT NULL, phone_day TEXT NOT NULL, steps INTEGER NOT NULL, calorie_raw INTEGER NOT NULL, distance_raw INTEGER NOT NULL, source TEXT NOT NULL CHECK(source='svc_dcm_get_target_v1'), UNIQUE(device_address,received_at_ms))");
+        createObservations(db);
         db.execSQL("CREATE INDEX activity_observations_day ON "+TABLE+" (device_address,phone_day,received_at_ms)");
         createSettings(db);
     }
+    private static void createObservations(SQLiteDatabase db){
+        db.execSQL("CREATE TABLE "+TABLE+" (id INTEGER PRIMARY KEY AUTOINCREMENT, device_address TEXT NOT NULL, received_at_ms INTEGER NOT NULL, phone_zone_id TEXT NOT NULL, phone_day TEXT NOT NULL, steps INTEGER NOT NULL, calorie_raw INTEGER NOT NULL, distance_raw INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN ('svc_dcm_get_target_v1','neo_moyoung_fee1_v1')), UNIQUE(device_address,received_at_ms))");
+    }
     @Override public void onOpen(SQLiteDatabase db){super.onOpen(db);if(!db.isReadOnly())createSettings(db);}
     private static void createSettings(SQLiteDatabase db){db.execSQL("CREATE TABLE IF NOT EXISTS "+META+" (id TEXT PRIMARY KEY,value_ms INTEGER NOT NULL)");}
-    @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion){throw new IllegalStateException("Unsupported activity history schema migration");}
+    @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion){
+        if(oldVersion!=1||newVersion!=2)throw new IllegalStateException("Unsupported activity history schema migration");
+        // SQLiteOpenHelper wraps this upgrade and its version change in one transaction.
+        db.execSQL("ALTER TABLE "+TABLE+" RENAME TO activity_observations_v1");
+        createObservations(db);
+        String columns=String.join(",",COLUMNS);
+        db.execSQL("INSERT INTO "+TABLE+" ("+columns+") SELECT "+columns+" FROM activity_observations_v1");
+        db.execSQL("INSERT INTO sqlite_sequence(name,seq) SELECT 'activity_observations',seq FROM sqlite_sequence WHERE name='activity_observations_v1' AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='activity_observations')");
+        db.execSQL("UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='activity_observations_v1'),0)) WHERE name='activity_observations'");
+        db.execSQL("DROP TABLE activity_observations_v1");
+        db.execSQL("CREATE INDEX activity_observations_day ON "+TABLE+" (device_address,phone_day,received_at_ms)");
+    }
     synchronized void record(String device,ActivitySnapshot snapshot,ZoneId phoneZone){
+        record(device,snapshot,phoneZone,SOURCE);
+    }
+    synchronized void recordNeo(String device,ActivitySnapshot snapshot,ZoneId phoneZone){
+        record(device,snapshot,phoneZone,NEO_SOURCE);
+    }
+    private void record(String device,ActivitySnapshot snapshot,ZoneId phoneZone,String source){
         requireOpen();requireDevice(device);
         if(snapshot==null||phoneZone==null)throw new IllegalArgumentException("activity observation missing");
         ContentValues values=new ContentValues();values.put("device_address",device);
         values.put("received_at_ms",snapshot.receivedAt);values.put("phone_zone_id",phoneZone.getId());
         values.put("phone_day",Instant.ofEpochMilli(snapshot.receivedAt).atZone(phoneZone).toLocalDate().toString());
         values.put("steps",snapshot.steps);values.put("calorie_raw",snapshot.calorie);
-        values.put("distance_raw",snapshot.distance);values.put("source",SOURCE);
+        values.put("distance_raw",snapshot.distance);values.put("source",source);
         // Duplicate receipt replay is harmless; other SQLite failures remain visible to the caller.
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();

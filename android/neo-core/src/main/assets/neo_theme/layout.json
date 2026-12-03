@@ -1,0 +1,11 @@
+{
+  "name": "Орбита",
+  "type": "photo_theme_source",
+  "background": "orbital.png",
+  "time_position": 0,
+  "time_top_content": 1,
+  "time_element": 7,
+  "time_bottom_content": 4,
+  "text_color_argb": "fff6f2e8",
+  "elements": ["date", "time", "steps"]
+}

@@ -16,7 +16,7 @@ final class DialInstallProgress {
     }
     boolean terminal(){return "COMPLETE".equals(phase)||"FAILED".equals(phase)||"CANCELLED".equals(phase);}
     int stage(){if(direct)return switch(activePhase){case "UPLOAD"->2;case "INSTALL"->3;case "APPLY"->4;case "COMPLETE"->5;default->1;};return switch(activePhase){case "PREPARE","CONFIRM"->0;case "UPLOAD","RECOVERY_READ"->2;case "VERIFY","RECOVERY_RECHECK"->3;case "INSTALL","APPLY","RECOVERY_COMMIT"->4;case "COMPLETE"->5;default->1;};}
-    String title(boolean ru){if(direct&&"PREPARE".equals(phase))return "WAITING_FOR_OPERATION".equals(error)?(ru?"Ожидаю завершения текущей операции":"Waiting for the current operation"):(ru?"Подготавливаю соединение с часами":"Preparing watch connection");if(direct&&"COMPLETE".equals(phase))return ru?"Часы подтвердили установку и применение":"The watch confirmed installation and application";return switch(phase){
+    String title(boolean ru){if(error.equals("NEO:response_timeout_INSTALL"))return ru?"Подтверждение установки не получено":"Installation unconfirmed";if(error.startsWith("NEO:")&&"CANCELLED".equals(phase))return ru?"Установка отменена":"Installation cancelled";if(direct&&"PREPARE".equals(phase))return "WAITING_FOR_OPERATION".equals(error)?(ru?"Ожидаю завершения текущей операции":"Waiting for the current operation"):(ru?"Подготавливаю соединение с часами":"Preparing watch connection");if(direct&&"COMPLETE".equals(phase))return ru?"Часы подтвердили установку и применение":"The watch confirmed installation and application";return switch(phase){
         case "PREPARE"->ru?"Проверка сборки на телефоне":"Checking package on phone";
         case "CONFIRM"->ru?"Ожидаю подтверждения":"Waiting for confirmation";
         case "CHECK"->ru?"Проверка состояния часов":"Checking watch state";
@@ -36,6 +36,15 @@ final class DialInstallProgress {
         default->ru?"Установка остановлена":"Installation stopped";
     };}
     String detail(boolean ru){
+        if(error.startsWith("NEO:")&&terminal()){
+            if(error.equals("NEO:response_timeout_INSTALL"))
+                return ru?"Файл передан полностью. За 30 секунд часы не прислали подтверждение установки. Посмотрите, какой циферблат отображается на часах."
+                    :"The entire file was transferred. The watch did not acknowledge installation within 30 seconds. Check which face is displayed on the watch.";
+            if("COMPLETE".equals(phase))return ru?"Часы подтвердили ID100 и слот6. Пакет определён по этой установке; содержимое файла обратно не считывалось. Проверьте изображение и время на часах.":"The watch confirmed ID100 and slot6. The package is attributed to this installation; its file was not read back. Check the image and time on the watch.";
+            return ("CANCELLED".equals(phase)?(ru?"Установка отменена.":"Installation cancelled."):(ru?"Установка остановлена после ошибки.":"Installation stopped after an error."))
+                +(mutationStarted?(ru?" Передача начиналась; состояние загруженного циферблата не подтверждено.":" Transmission started; the downloaded face state is unconfirmed."):(ru?" Передача файла не начиналась.":" File transmission did not start."))
+                +(ru?" Автоматического повтора нет. Сохраните журнал перед новой ручной попыткой.":" There is no automatic retry. Save the log before another manual attempt.")+"\n\n"+error.substring(4);
+        }
         if(!terminal())return ru?"Не отключайте часы. Свернуть окно можно — операция продолжится.":"Keep the watch connected. Minimizing this window keeps the operation running.";
         if(direct&&"COMPLETE".equals(phase))return ru?"Проверьте изображение, время и показатели на часах.":"Check the image, time and values on the watch.";
         if(direct){

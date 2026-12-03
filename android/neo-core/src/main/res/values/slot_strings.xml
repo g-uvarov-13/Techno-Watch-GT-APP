@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="state_current_dial">Чтение показателей и настроек часов…</string>
+    <string name="end_current_dial_partial">Основные сведения собраны. Дополнительное чтение прервано.</string>
+</resources>

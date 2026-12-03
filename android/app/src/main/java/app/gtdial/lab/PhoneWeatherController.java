@@ -19,6 +19,13 @@ final class PhoneWeatherController implements SharedPreferences.OnSharedPreferen
     private boolean running,closed;
     private volatile boolean active;
     void setActive(boolean value){Runnable change=()->{if(closed)return;active=value;handler.removeCallbacks(tick);if(value&&!running)handler.post(tick);};if(android.os.Looper.myLooper()==handler.getLooper())change.run();else handler.post(change);}
+    // A restored dial-install connection remains quiet until the next ordinary weather refresh.
+    void armAfterConnectionRestore(){
+        if(closed||active)return;
+        active=true;
+        handler.removeCallbacks(tick);
+        if(!running)handler.postDelayed(tick,INTERVAL);
+    }
     private long generation;
     private String trackedIdentity="";
     private void updateIdentity(){String selected=identity();if(!selected.equals(trackedIdentity)){trackedIdentity=selected;generation++;}}

@@ -26,7 +26,10 @@ import java.util.concurrent.*;
 /** View owner only: the BLE session survives tabs, themes and language changes. */
 public final class MainActivity extends Activity implements BleWatchSession.Listener {
     static final int PERMISSION=100, IMAGE=101, WEATHER_LOCATION=102, MAX_SOURCE=16*1024*1024, MAX_LOG=18000;
-    BleWatchSession watch;
+    WatchSessionService.LocalBinder watch;
+    private app.chasovoy.neodiag.NeoSession.Snapshot neoSnapshot;
+    private AlertDialog watchSelectionDialog;
+    private long watchSelectionGeneration;
     private boolean directInstallUiPending;
     private final java.util.ArrayList<Button> localDirectInstallButtons=new java.util.ArrayList<>();
     private final Map<Button,TextView> directInstallReasons=new HashMap<>();
@@ -39,11 +42,15 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     DialRepository repo;
     private DialProjectRepository projectRepo;
     private CompiledDialArtifactStore compiledArtifacts;
+    private NeoProjectArtifactStore neoProjectArtifacts;
     private DialEditorController dialEditor;
     private int projectGalleryGeneration;
     private static final int PROJECT_DOCUMENT=104;
     private boolean projectImportBusy;
     BundledDynamicDialRepository bundledRepo;
+    private NeoDialRepository neoDialRepo;
+    private String selectedNeoId,neoAttemptId;
+    private Button neoInstall;
     AppPreferences prefs;
     ExecutorService worker;
     LinearLayout root,pages,gallery;
@@ -109,8 +116,8 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     private boolean appForeground;
     private boolean pendingScan;private boolean healthReadPending,connectionPending;private long healthRequestedAt;private String healthPendingProfile="";private String connectionUiState="";
     private final ServiceConnection sessionConnection=new ServiceConnection(){
-        @Override public void onServiceConnected(ComponentName name,android.os.IBinder raw){WatchSessionService.LocalBinder b=(WatchSessionService.LocalBinder)raw;sessionBinder=b;b.phoneWeatherUiActive(appForeground);watch=b.session();if(temporaryJournal!=null){temporaryJournal.close();temporaryJournal=null;}journal=b.journal();activityHistory=b.history();historyDeviceAddress=b.activityDeviceAddress()==null?"":b.activityDeviceAddress();b.attach(MainActivity.this);bound=true;rebuildUi();if(pendingScan){pendingScan=false;watch.startScan();}expansion.refresh(true);}
-        @Override public void onServiceDisconnected(ComponentName name){watch=null;ready=false;connected=false;watchFound=false;sessionBinder=null;if(!destroyed)rebuildUi();}
+        @Override public void onServiceConnected(ComponentName name,android.os.IBinder raw){WatchSessionService.LocalBinder b=(WatchSessionService.LocalBinder)raw;sessionBinder=b;b.phoneWeatherUiActive(appForeground);watch=b.session();if(temporaryJournal!=null){temporaryJournal.close();temporaryJournal=null;}journal=b.journal();activityHistory=b.history();historyDeviceAddress=b.activityDeviceAddress()==null?"":b.activityDeviceAddress();if(healthReadPending&&!b.hasFreshHealthRequest(healthPendingProfile,healthRequestedAt))stopHealthRefresh();if(b.isNeo()){phoneTimeBusy=b.neoTimeSyncPending();if(phoneTimeBusy)phoneTimeFeedback=tr("Передаю время…","Sending time…");activityReadStarted=b.neoActivityReadPending();if(!healthReadPending)expansion.readFeedback(activityReadStarted?tr("Обновляю шаги…","Refreshing steps…"):"",activityReadStarted);}b.attach(MainActivity.this);bound=true;rebuildUi();if(pendingScan){pendingScan=false;watch.startScan();}expansion.refresh(true);}
+        @Override public void onServiceDisconnected(ComponentName name){watch=null;ready=false;connected=false;watchFound=false;sessionBinder=null;stopHealthRefresh();if(prefs.activeFamily()==WatchDiscovery.Family.NEO){phoneTimeBusy=false;phoneTimeFeedback=phoneTimeError("SESSION_STOPPED");activityReadStarted=false;expansion.readFeedback(tr("Обновление остановлено. Сохранённые данные доступны.","Refresh stopped. Saved data is available."),false);}if(!destroyed)rebuildUi();}
     };
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -124,11 +131,23 @@ public final class MainActivity extends Activity implements BleWatchSession.List
             public void tab(int tab){if(expansion!=null)expansion.tabChanged(activeTab,tab);activeTab=tab;rebuildUi();}
             public String device(){return historyDeviceAddress.isEmpty()?prefs.savedDevice():historyDeviceAddress;}
             public boolean ready(){return MainActivity.this.ready&&watch!=null;}
+            public boolean neoConnected(){return connected&&watch!=null&&prefs.activeFamily()==WatchDiscovery.Family.NEO;}
+            public app.chasovoy.neodiag.NeoSession.Snapshot neoSnapshot(){
+                return neoConnected()&&neoSnapshot!=null&&neoSnapshot.deviceAddress.equals(device())?neoSnapshot:null;
+            }
             public void share(File file,String type){MainActivity.this.share(file,type);}
             public void exportDiagnostics(){MainActivity.this.exportDiagnostics();}
             public void weatherDiagnostics(){MainActivity.this.showWeatherSettings();}
             public void clearWorkoutDraft(){screenStates.keySet().removeIf(key->key.startsWith("5:prepare:"));skipCaptureScreen=renderedScreenKey;}
-            public void readActivity(){if(activityReadStarted||expansion.measurementsBusy())return;if(watch!=null&&ready){activityReadStarted=true;expansion.readFeedback(tr("Обновляю шаги…","Refreshing steps…"),true);watch.runActivitySnapshot();}else toast(tr("Подключите часы в Настройках","Connect watch in Settings"));}
+            public void readActivity(){
+                if(activityReadStarted||expansion.measurementsBusy())return;
+                if(watch==null||!ready&&!neoConnected()){toast(tr("Подключите часы в Настройках","Connect watch in Settings"));return;}
+                activityReadStarted=true;expansion.readFeedback(tr("Обновляю шаги…","Refreshing steps…"),true);
+                if(!watch.runActivitySnapshot()){
+                    activityReadStarted=false;
+                    expansion.readFeedback(tr("Часы заняты другой операцией. Обновление не начато.","Watch is busy. Refresh did not start."),false);
+                }
+            }
             public void readHeart(){confirmHealth(false);}
             public void readSpo2(){confirmHealthProfile("SPO2_PAGE");}
             public void readSleep(){confirmHealth(true);}
@@ -136,15 +155,17 @@ public final class MainActivity extends Activity implements BleWatchSession.List
             public void readAlarms(){if(!DeviceFeatureGate.alarmReadAllowed()){toast(tx("Получение будильников с часов пока недоступно"));return;}if(watch==null||!ready){toast(tr("Подключите часы в Настройках","Connect watch in Settings"));return;}toast(tx("Получаю расписание часов…"));watch.runAlarmRead();}
             public void writeAlarm(AlarmTransferPlan plan){if(plan==null||!DeviceFeatureGate.alarmWriteAllowed(plan.action)){toast(tx("Отправка будильников пока недоступна"));return;}if(watch==null||!ready){toast(tr("Подключите часы в Настройках","Connect watch in Settings"));return;}toast(tx("Передаю изменение…"));watch.runAlarmWrite(plan);}
         });expansion.restore(state);if(state!=null){healthReadPending=state.getBoolean("health.pending");healthRequestedAt=state.getLong("health.requestedAt");healthPendingProfile=state.getString("health.profile","");if(healthPendingProfile.isEmpty())healthReadPending=false;}
-        if(state!=null){activeTab=state.getInt("tab",2);if(activeTab==1||activeTab==4||activeTab<0||activeTab>6)activeTab=3;selectedPosition=state.getInt("position",1);selectedColor=state.getInt("color",Color.WHITE);editingId=state.getString("editingId");selectedBundledId=state.getString("bundledDetail");selectedProjectId=state.getString("projectDetail");myDialCategory=state.getBoolean("myDialCategory");falloutFolder=state.getBoolean("falloutFolder");myDialPage=Math.max(0,state.getInt("myDialPage"));try{historyDay=java.time.LocalDate.parse(state.getString("historyDay",historyDay)).toString();}catch(RuntimeException ignored){historyDay=java.time.LocalDate.now().toString();}}
+        if(state!=null){activeTab=state.getInt("tab",2);if(activeTab==1||activeTab==4||activeTab<0||activeTab>6)activeTab=3;selectedPosition=state.getInt("position",1);selectedColor=state.getInt("color",Color.WHITE);editingId=state.getString("editingId");selectedBundledId=state.getString("bundledDetail");selectedNeoId=state.getString("neoDetail");selectedProjectId=state.getString("projectDetail");myDialCategory=state.getBoolean("myDialCategory");falloutFolder=state.getBoolean("falloutFolder");myDialPage=Math.max(0,state.getInt("myDialPage"));try{historyDay=java.time.LocalDate.parse(state.getString("historyDay",historyDay)).toString();}catch(RuntimeException ignored){historyDay=java.time.LocalDate.now().toString();}}
         if(state!=null){activityHistoryMode=state.getBoolean("activityHistoryMode");activityHistoryDaySelected=state.getBoolean("activityHistoryDaySelected");}
         if(!activityHistoryMode)historyDay=java.time.LocalDate.now().toString();
         applyLocale(prefs.language());
         repo=new DialRepository(this);
         projectRepo=new DialProjectRepository(this);
         compiledArtifacts=new CompiledDialArtifactStore(this);
+        neoProjectArtifacts=new NeoProjectArtifactStore(this);
         dialEditor=new DialEditorController(this,projectRepo,this::refreshGallery);
         try{bundledRepo=new BundledDynamicDialRepository(this);}catch(IOException e){bundledRepo=null;}
+        try{neoDialRepo=new NeoDialRepository(this);}catch(IOException e){neoDialRepo=null;}
         rebuildUi();expansion.refresh(true);expansion.intent(getIntent());
         dialEditor.restore(state,prefs.theme());
         if(hasRequiredPermissions())connectSessionService();
@@ -152,7 +173,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     @Override protected void onResume(){
         super.onResume();
-        appForeground=true;if(sessionBinder!=null)sessionBinder.phoneWeatherUiActive(true);
+        appForeground=true;updateNeoScreenOn();if(sessionBinder!=null)sessionBinder.phoneWeatherUiActive(true);
         if(expansion!=null)expansion.resume();
         boolean access=NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
         if(awaitingNotificationPermission){
@@ -164,13 +185,13 @@ public final class MainActivity extends Activity implements BleWatchSession.List
                 return;
             }
         }
-        if(!access&&prefs.notificationForwardingEnabled())prefs.notificationForwardingEnabled(false);
+        if(!access&&prefs.notificationForwardingEnabled()){prefs.notificationForwardingEnabled(false);NotificationForwardingService.clearPending();}
         if(root!=null&&activeTab==3)rebuildUi();
     }
     private boolean hasRequiredPermissions(){return Build.VERSION.SDK_INT>=31?checkSelfPermission("android.permission.BLUETOOTH_SCAN")==PackageManager.PERMISSION_GRANTED&&checkSelfPermission("android.permission.BLUETOOTH_CONNECT")==PackageManager.PERMISSION_GRANTED:checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==PackageManager.PERMISSION_GRANTED;}
     private void connectSessionService(){if(serviceRequested)return;Intent service=new Intent(this,WatchSessionService.class);try{if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)startForegroundService(service);else startService(service);if(!bindService(service,sessionConnection,Context.BIND_AUTO_CREATE)){latestStatus=tr("Не удалось подключить службу часов","Could not bind watch service");toast(latestStatus);return;}serviceRequested=true;}catch(SecurityException|IllegalStateException e){latestStatus=tr("Не удалось запустить службу часов: ","Could not start watch service: ")+e.getClass().getSimpleName();toast(latestStatus);}}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==PERMISSION){if(hasRequiredPermissions())connectSessionService();else{pendingScan=false;onState(tr("Без Bluetooth доступны местные данные, тренировки, планы и отчёты.","Local data, workouts, plans and reports remain available without Bluetooth."));}}else if(requestCode==WEATHER_LOCATION){if(checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==PackageManager.PERMISSION_GRANTED)detectWeatherCity();else onState(tr("Без разрешения на местоположение выберите город вручную.","Without location access, choose a city manually."));}else if(expansion!=null)expansion.permissionResult(requestCode);}
-    @Override protected void onPause(){if(dialEditor!=null)dialEditor.checkpoint();appForeground=false;if(sessionBinder!=null)sessionBinder.phoneWeatherUiActive(false);if(expansion!=null)expansion.pause();super.onPause();}
+    @Override protected void onPause(){if(dialEditor!=null)dialEditor.checkpoint();appForeground=false;updateNeoScreenOn();if(sessionBinder!=null)sessionBinder.phoneWeatherUiActive(false);if(expansion!=null)expansion.pause();super.onPause();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(expansion!=null)expansion.intent(intent);}
     /** Replaces only views; it does not recreate the Activity or close the watch session. */
     private void rebuildUi(){
@@ -191,7 +212,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         if(status!=null)status.setText(latestStatus);
         refreshWeatherSettings();
     }
-    private String screenKey(){return activeTab+":"+(activeTab==0?myDialCategory+":"+falloutFolder+":"+selectedBundledId+":"+selectedProjectId:expansion==null?"":expansion.screenKey(activeTab));}
+    private String screenKey(){return activeTab+":"+(activeTab==0?myDialCategory+":"+falloutFolder+":"+selectedBundledId+":"+selectedProjectId+":"+selectedNeoId:expansion==null?"":expansion.screenKey(activeTab));}
     private void captureScreenState(){
         if(pages==null||renderedScreenKey==null)return;if(renderedScreenKey.equals(skipCaptureScreen)){skipCaptureScreen=null;return;}View visible=null;
         for(int i=0;i<pages.getChildCount();i++)if(pages.getChildAt(i).getVisibility()==View.VISIBLE){visible=pages.getChildAt(i);break;}
@@ -300,9 +321,11 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     private int myDialPage;
     private String selectedProjectId;
+    private LinearLayout neoGalleryContent;
     private void dials(LinearLayout p){
         dynamicInstall=null;pendingRecoveryButton=null;
-        currentImage=null;currentLabel=null;gallery=null;
+        currentImage=null;currentLabel=null;gallery=null;neoInstall=null;neoGalleryContent=null;
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){neoDials(p);return;}
         if(selectedProjectId!=null){
             Button back=textButton(tr("Мои циферблаты","My watch faces"));back.setOnClickListener(v->{selectedProjectId=null;rebuildUi();});p.addView(back,ui.fillWrap(0,8));
             gallery=p;refreshProjectGallery(p);return;
@@ -369,6 +392,275 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         Button albumCreate=secondaryButton(tr("+ ФОТОЦИФЕРБЛАТ","+ PHOTO WATCH FACE"));
         albumCreate.setOnClickListener(v->openEditor(null));p.addView(albumCreate,ui.fillWrap(0,8));
     }
+    private void neoDials(LinearLayout p){
+        if(neoDialRepo==null){p.addView(note(tr("Каталог Watch Neo не прошёл проверку целостности.","Watch Neo catalog failed integrity verification.")));return;}
+        if(myDialCategory&&selectedProjectId!=null){
+            gallery=p;
+            refreshNeoProjectDetails(p,selectedProjectId);
+            return;
+        }
+        if(selectedNeoId!=null){
+            for(NeoDialRepository.Item item:neoDialRepo.list())if(selectedNeoId.equals(item.id)){neoDialDetails(p,item);return;}
+            selectedNeoId=null;
+        }
+        p.addView(section(tr("ТЕКУЩИЙ ЦИФЕРБЛАТ","CURRENT DIAL")));
+        LinearLayout current=card();currentImage=new ImageView(this);currentImage.setScaleType(ImageView.ScaleType.FIT_CENTER);currentImage.setBackgroundColor(Color.BLACK);
+        current.addView(currentImage,new LinearLayout.LayoutParams(-1,ui.dp(150)));currentLabel=ui.label("",13,ui.muted);current.addView(currentLabel,ui.fillWrap(8,0));restoreNeoCurrent();p.addView(current,ui.fillWrap(6,16));
+        LinearLayout categories=new LinearLayout(this);Button presets=choiceButton(tr("Предустановленные","Preset faces")),mine=choiceButton(tr("Мои циферблаты","My watch faces"));
+        updateChoice(presets,!myDialCategory);updateChoice(mine,myDialCategory);
+        presets.setOnClickListener(v->{myDialCategory=false;rebuildUi();});mine.setOnClickListener(v->{myDialCategory=true;rebuildUi();});
+        categories.addView(presets,ui.weighted(1));LinearLayout.LayoutParams cp=ui.weighted(1);cp.setMargins(ui.dp(8),0,0,0);categories.addView(mine,cp);p.addView(categories,ui.fillWrap(0,12));
+        if(myDialCategory){gallery=p;refreshNeoGallery(p);return;}
+        LinearLayout row=null;int index=0;
+        for(NeoDialRepository.Item item:neoDialRepo.list()){
+            if(index%2==0){row=new LinearLayout(this);p.addView(row,ui.fillWrap(6,8));}
+            LinearLayout tile=card();ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setBackgroundColor(Color.BLACK);showNeoPreview(image,item.variant(neoPalette(item)));
+            tile.addView(image,new LinearLayout.LayoutParams(-1,ui.dp(130)));TextView name=ui.label(item.name,14,ui.text);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);name.setMinLines(2);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(name,ui.fillWrap(8,3));
+            Button open=secondaryButton(tr("ОТКРЫТЬ","OPEN"));open.setContentDescription(item.name+tr(": выбрать оформление",": choose appearance"));View.OnClickListener action=v->{selectedNeoId=item.id;rebuildUi();};open.setOnClickListener(action);image.setOnClickListener(action);tile.addView(open,ui.fillWrap(6,0));
+            LinearLayout.LayoutParams params=ui.weighted(1);params.height=LinearLayout.LayoutParams.MATCH_PARENT;if(index%2==1)params.setMargins(ui.dp(8),0,0,0);row.addView(tile,params);index++;
+        }
+        if(index%2==1&&row!=null){LinearLayout.LayoutParams empty=ui.weighted(1);empty.height=LinearLayout.LayoutParams.MATCH_PARENT;row.addView(new View(this),empty);}
+    }
+    private String neoPalette(NeoDialRepository.Item item){String stored=prefs.palette("neo."+item.id);return item.variant(stored.isEmpty()?item.defaultPaletteId:stored).paletteId;}
+    private String neoFaceKey(app.chasovoy.neodiag.NeoOrdinaryDialPackage face){return face.id+"/"+face.paletteId;}
+    private void refreshNeoGallery(LinearLayout p){
+        final int request=++projectGalleryGeneration;
+        worker.execute(()->{
+            List<DialProjectRepository.Revision> projects=projectRepo.list();
+            runOnUiThread(()->{
+                if(destroyed||gallery!=p||request!=projectGalleryGeneration)return;
+                renderNeoGallery(p,projects);
+            });
+        });
+    }
+    private void renderNeoGallery(LinearLayout p,List<DialProjectRepository.Revision> projects){
+        // The current face and the two tabs are owned by neoDials.
+        if(neoGalleryContent!=null)p.removeView(neoGalleryContent);
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        neoGalleryContent=content;
+        p.addView(content,ui.fillWrap(0,0));
+
+        content.addView(section(tr("МОИ ПРОЕКТЫ","MY PROJECTS")));
+        content.addView(note(tr("Для Watch Neo доступны часы, минуты, секунды, шаги, калории, пульс и расстояние. Фотография необязательна.",
+                "Watch Neo projects support hours, minutes, seconds, steps, calories, heart rate and distance. A photo is optional.")),ui.fillWrap(0,8));
+        Button create=primaryButton(tr("Создать циферблат","Create watch face"));
+        create.setOnClickListener(v->dialEditor.create(prefs.theme()));
+        content.addView(create,ui.fillWrap(4,8));
+        if(dialEditor.hasDraft()){
+            Button resume=secondaryButton(tr("Продолжить черновик","Continue draft"));
+            resume.setOnClickListener(v->dialEditor.resume(prefs.theme()));
+            content.addView(resume,ui.fillWrap(0,8));
+        }
+        for(DialProjectRepository.Revision revision:projects){
+            Button open=secondaryButton(revision.project.name);
+            open.setOnClickListener(v->{selectedProjectId=revision.project.id;rebuildUi();});
+            content.addView(open,ui.fillWrap(0,6));
+        }
+        content.addView(section(tr("СОХРАНЁННЫЕ ОФОРМЛЕНИЯ","SAVED APPEARANCES")),ui.fillWrap(12,4));
+        neoSavedDials(content);
+    }
+    private void neoSavedDials(LinearLayout p){
+        java.util.Set<String> saved=prefs.neoSavedFaces();
+        boolean found=false;
+        for(NeoDialRepository.Item item:neoDialRepo.list()){
+            for(app.chasovoy.neodiag.NeoOrdinaryDialPackage face:item.variants){
+                if(!saved.contains(neoFaceKey(face)))continue;
+                found=true;
+                Button open=secondaryButton(item.name+" · "+item.paletteNames.get(face.paletteId));
+                open.setOnClickListener(v->{prefs.palette("neo."+item.id,face.paletteId);selectedNeoId=item.id;rebuildUi();});
+                p.addView(open,ui.fillWrap(4,8));
+            }
+        }
+        if(found)return;
+        p.addView(note(tr("Откройте циферблат в каталоге, выберите цвет и нажмите «Сохранить оформление».","Open a catalog face, pick a color and tap Save appearance.")));
+        Button catalog=secondaryButton(tr("Открыть каталог","Open catalog"));
+        catalog.setOnClickListener(v->{myDialCategory=false;rebuildUi();});
+        p.addView(catalog,ui.fillWrap(8,0));
+    }
+    private void refreshNeoProjectDetails(LinearLayout p,String id){
+        final int request=++projectGalleryGeneration;
+        neoInstall=null;
+        p.removeAllViews();
+        Button back=textButton(tr("Мои циферблаты","My watch faces"));
+        back.setOnClickListener(v->{selectedProjectId=null;rebuildUi();});
+        p.addView(back,ui.fillWrap(0,8));
+        TextView state=note(tr("Загрузка проекта…","Loading project…"));
+        p.addView(state,ui.fillWrap(0,8));
+        worker.execute(()->{
+            try{
+                DialProjectRepository.Revision project=projectRepo.latestMetadata(id);
+                String incompatibility=NeoProjectCompiler.incompatibility(project.project);
+                NeoProjectArtifactStore.Artifact prepared=null;
+                if(incompatibility==null){
+                    try{prepared=neoProjectArtifacts.find(project.project);}
+                    catch(Exception e){journal.append("Neo project artifact unavailable: "+e.getClass().getSimpleName());}
+                }
+                NeoProjectArtifactStore.Artifact artifact=prepared;
+                runOnUiThread(()->{
+                    if(destroyed||gallery!=p||request!=projectGalleryGeneration)return;
+                    p.removeView(state);
+                    showNeoProject(p,project,incompatibility,artifact,request);
+                });
+            }catch(Exception e){
+                runOnUiThread(()->{
+                    if(!destroyed&&gallery==p&&request==projectGalleryGeneration)
+                        state.setText(tr("Проект недоступен","Project unavailable"));
+                });
+            }
+        });
+    }
+    private void showNeoProject(LinearLayout p,DialProjectRepository.Revision revision,String incompatibility,
+                                NeoProjectArtifactStore.Artifact prepared,int request){
+        DialProject project=revision.project;
+        p.addView(ui.label(project.name,24,ui.text),ui.fillWrap(0,12));
+        ImageView preview=new ImageView(this);
+        preview.setContentDescription(project.name);
+        preview.setBackgroundColor(Color.BLACK);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        p.addView(preview,new LinearLayout.LayoutParams(-1,ui.dp(250)));
+        Button edit=secondaryButton(tr("Редактировать","Edit"));
+        edit.setOnClickListener(v->dialEditor.edit(revision,prefs.theme()));
+        p.addView(edit,ui.fillWrap(8,8));
+        if(prepared!=null){
+            showNeoProjectPreview(preview,prepared);
+            if(prepared.photoBlockSize>1)
+                p.addView(note(tr("Детализация фото уменьшена, чтобы циферблат поместился в память часов.",
+                        "Photo detail was reduced to fit the watch's storage.")),ui.fillWrap(4,8));
+            neoInstall=primaryButton(tr("Установить на Watch Neo","Install on Watch Neo"));
+            updateNeoInstallButton();
+            neoInstall.setOnClickListener(v->{
+                if(neoInstallEligible())watch.installNeoProject(project.id,project.revision,prepared.face.sha256);
+            });
+            p.addView(neoInstall,ui.fillWrap(0,8));
+            if(watch==null||!watch.neoSelected())
+                p.addView(note(tr("Найдите и выберите Watch Neo в Настройках.","Find and select Watch Neo in Settings.")));
+        }else{
+            preview.setImageURI(Uri.fromFile(revision.preview));
+            if(incompatibility!=null){p.addView(note(UiText.choose("en".equals(prefs.language()),incompatibility)),ui.fillWrap(4,8));return;}
+            TextView preparation=note("");
+            Button prepare=primaryButton(tr("Подготовить для Watch Neo","Prepare for Watch Neo"));
+            prepare.setOnClickListener(v->{
+                prepare.setEnabled(false);
+                preparation.setText(tr("Собираю и проверяю циферблат…","Building and verifying the face…"));
+                worker.execute(()->{
+                    try{
+                        neoProjectArtifacts.prepare(revision);
+                        runOnUiThread(()->{if(!destroyed&&gallery==p&&request==projectGalleryGeneration)refreshNeoProjectDetails(p,project.id);});
+                    }catch(Exception|OutOfMemoryError e){
+                        runOnUiThread(()->{
+                            if(destroyed||gallery!=p||request!=projectGalleryGeneration)return;
+                            prepare.setEnabled(true);
+                            String detail=e instanceof OutOfMemoryError?tr("недостаточно памяти","not enough memory"):e.getMessage();
+                            preparation.setText(tr("Не удалось подготовить циферблат. ","Could not prepare the face. ")+detail);
+                        });
+                    }
+                });
+            });
+            p.addView(prepare,ui.fillWrap(0,8));
+            p.addView(preparation);
+        }
+    }
+    private void showNeoProjectPreview(ImageView image,NeoProjectArtifactStore.Artifact artifact){
+        byte[] png=artifact.previewPng;
+        image.setImageBitmap(BitmapFactory.decodeByteArray(png,0,png.length));
+    }
+    private void showNeoPreview(ImageView image,app.chasovoy.neodiag.NeoOrdinaryDialPackage selected){
+        image.setContentDescription(selected.title);try(InputStream in=getAssets().open(selected.previewAsset)){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException e){image.setImageDrawable(null);journal.append("Neo preview unavailable: "+e.getMessage());}
+    }
+    private void neoDialDetails(LinearLayout p,NeoDialRepository.Item item){
+        Button back=textButton(myDialCategory?tr("Мои циферблаты","My watch faces"):tr("Предустановленные","Preset faces"));back.setOnClickListener(v->{selectedNeoId=null;rebuildUi();});p.addView(back,ui.fillWrap(0,8));p.addView(ui.label(item.name,24,ui.text),ui.fillWrap(0,12));
+        LinearLayout detail=card();ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setBackgroundColor(Color.BLACK);showNeoPreview(image,item.variant(neoPalette(item)));detail.addView(image,new LinearLayout.LayoutParams(-1,ui.dp(250)));
+        Button save=secondaryButton("");
+        Runnable updateSave=()->save.setText(prefs.neoSavedFaces().contains(neoFaceKey(item.variant(neoPalette(item))))
+                ?tr("Убрать из моих циферблатов","Remove from my watch faces"):tr("Сохранить оформление","Save appearance"));
+        updateSave.run();
+        save.setOnClickListener(v->{
+            String key=neoFaceKey(item.variant(neoPalette(item)));
+            prefs.setNeoFaceSaved(key,!prefs.neoSavedFaces().contains(key));
+            updateSave.run();
+        });
+        if(item.variants.size()>1){
+            detail.addView(section(tr("ЦВЕТ ОФОРМЛЕНИЯ","APPEARANCE COLOR")),ui.fillWrap(12,4));
+            ArrayList<Button> choices=new ArrayList<>();int columns=getResources().getConfiguration().fontScale>1.25f?1:2;LinearLayout row=null;
+            for(int i=0;i<item.variants.size();i++){
+                app.chasovoy.neodiag.NeoOrdinaryDialPackage variant=item.variants.get(i);if(i%columns==0){row=new LinearLayout(this);detail.addView(row,ui.fillWrap(4,4));}
+                Button choice=choiceButton(item.paletteNames.get(variant.paletteId));
+                int primary=switch(variant.paletteId){case "phosphor"->0xff32ff9a;case "amber"->0xffffb02e;case "cyan"->0xff46e8ff;case "white"->0xfff2f5ed;case "red"->0xffff4c47;case "violet"->0xffd97bff;default->ui.text;};
+                primary=item.paletteColors.getOrDefault(variant.paletteId,primary);
+                android.graphics.drawable.GradientDrawable dot=new android.graphics.drawable.GradientDrawable();dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);dot.setColor(primary);dot.setStroke(ui.dp(1),ui.border);dot.setBounds(0,0,ui.dp(14),ui.dp(14));choice.setCompoundDrawables(dot,null,null,null);choice.setCompoundDrawablePadding(ui.dp(8));
+                updateChoice(choice,variant.paletteId.equals(neoPalette(item)));choices.add(choice);
+                choice.setOnClickListener(v->{prefs.palette("neo."+item.id,variant.paletteId);showNeoPreview(image,variant);updateSave.run();for(int x=0;x<choices.size();x++)updateChoice(choices.get(x),item.variants.get(x).paletteId.equals(variant.paletteId));});row.addView(choice,ui.weightedGap(1,i%columns==0?0:4,i%columns==columns-1?0:4));
+            }
+        }
+        detail.addView(save,ui.fillWrap(8,4));
+        if(item.displayFields.length>0)detail.addView(note(tr("Показатели: ","Metrics: ")+friendlyFields(item.displayFields)),ui.fillWrap(8,8));
+        if(item.frameCycle)detail.addView(note(tr("Кадры привязаны к единицам секунд. Порядок кадров на часах ещё предстоит проверить.","Frames follow the seconds digit. Playback order still needs verification on the watch.")),ui.fillWrap(0,8));
+        detail.addView(note(tr("Установка заменит загруженный циферблат на часах. После завершения проверьте изображение и время.","Installation replaces the downloaded watch face. Check the image and time afterwards.")),ui.fillWrap(6,8));
+        neoInstall=primaryButton(tr("УСТАНОВИТЬ ЦИФЕРБЛАТ","INSTALL WATCH FACE"));updateNeoInstallButton();
+        neoInstall.setOnClickListener(v->{if(!neoInstallEligible())return;watch.installNeoDial(item.id,neoPalette(item));});detail.addView(neoInstall);
+        if(watch==null||!watch.neoSelected())detail.addView(note(tr("Найдите и выберите Watch Neo в Настройках.","Find and select Watch Neo in Settings.")),ui.fillWrap(8,0));
+        p.addView(detail,ui.fillWrap(0,12));
+        Button export=secondaryButton(tr("Экспортировать журнал установки","Export installation log"));export.setOnClickListener(v->exportNeoDiagnostics());p.addView(export,ui.fillWrap(0,8));
+    }
+    private boolean neoInstallEligible(){return watch!=null&&watch.isNeo()&&watch.neoSelected()&&!connectionPending&&!watch.neoInstallActive()&&!directInstallUiPending;}
+    private void updateNeoInstallButton(){if(neoInstall!=null)setEnabledState(neoInstall,neoInstallEligible());}
+    private void restoreNeoCurrent(){
+        if(currentImage==null||currentLabel==null)return;
+        int slot=neoSnapshot==null?-1:neoSnapshot.currentSlot;
+        long id=neoSnapshot==null?-1:neoSnapshot.currentId;
+        String address=prefs.savedDevice();
+        String[] receipt=address.isEmpty()?new String[0]:prefs.neoReceipt(address).split("/",-1);
+        currentImage.setVisibility(View.GONE);
+        currentImage.setImageDrawable(null);
+        currentLabel.setText(slot<0?tr("Текущий циферблат неизвестен. Подключите Watch Neo, чтобы узнать активный слот.",
+                "Current face unknown. Connect Watch Neo to read the active slot.")
+                :tr("Активный слот ","Active slot ")+slot+(id<0?"":" · ID "+id)
+                +tr("\nЧасы не сообщают название циферблата.","\nThe watch does not report the face name."));
+        if(receipt.length==3&&neoDialRepo!=null&&(slot<0||slot==6)&&(id<0||id==100)){
+            if(receipt[1].matches("r[1-9][0-9]{0,9}")){
+                restoreNeoProjectReceipt(receipt,address);
+                return;
+            }
+            try{
+                app.chasovoy.neodiag.NeoOrdinaryDialPackage face=neoDialRepo.resolve(receipt[0],receipt[1]);
+                if(face.sha256.equals(receipt[2])){
+                    showNeoPreview(currentImage,face);
+                    showNeoReceiptLabel(face.title);
+                }
+            }catch(IOException ignored){/* A newer catalog may no longer contain the installed package. */}
+        }
+    }
+    private void restoreNeoProjectReceipt(String[] receipt,String address){
+        ImageView target=currentImage;
+        app.chasovoy.neodiag.NeoSession.Snapshot expected=neoSnapshot;
+        worker.execute(()->{
+            try{
+                NeoProjectArtifactStore.Artifact artifact=neoProjectArtifacts.loadReceipt(receipt[0],receipt[1],receipt[2]);
+                runOnUiThread(()->{
+                    if(destroyed||currentImage!=target||neoSnapshot!=expected||!address.equals(prefs.savedDevice())
+                            ||!prefs.neoReceipt(address).equals(String.join("/",receipt)))return;
+                    showNeoProjectPreview(target,artifact);
+                    showNeoReceiptLabel(artifact.face.title);
+                });
+            }catch(IOException e){journal.append("Neo project receipt preview unavailable");}
+        });
+    }
+    private void showNeoReceiptLabel(String title){
+        currentImage.setVisibility(currentImage.getDrawable()==null?View.GONE:View.VISIBLE);
+        currentLabel.setText(title+tr("\nПоследний установленный приложением. Текущее оформление часы не сообщают.",
+                "\nLast installed by this app. The watch does not report the current appearance."));
+    }
+    @Override public void onNeoDialAttempt(String attemptId){neoAttemptId=attemptId;}
+    @Override public void onNeoDialCurrent(app.chasovoy.neodiag.NeoOrdinaryDialPackage current){if(prefs.activeFamily()==WatchDiscovery.Family.NEO){restoreNeoCurrent();requestBackgroundRedraw();}}
+    @Override public void onNeoDialFinished(String attemptId,boolean success,String reason){
+        if(destroyed)return;neoAttemptId=attemptId;directInstallUiPending=false;updateNeoInstallButton();requestBackgroundRedraw();
+    }
+    private void updateNeoScreenOn(){boolean active=appForeground&&prefs.activeFamily()==WatchDiscovery.Family.NEO&&latestDialProgress!=null&&latestDialProgress.error.startsWith("NEO:")&&!latestDialProgress.terminal();if(active)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+    private void exportNeoDiagnostics(){
+        if(diagnosticsBusy||watch!=null&&watch.neoInstallActive()){toast(tr("Дождитесь окончания установки или экспорта","Wait for installation or export to finish"));return;}
+        diagnosticsBusy=true;worker.execute(()->{try{File archive=app.chasovoy.neodiag.NeoOrdinaryDialJournal.exportLatest(this);runOnUiThread(()->{diagnosticsBusy=false;if(!destroyed)share(archive,"application/zip");});}catch(IOException|RuntimeException e){runOnUiThread(()->{diagnosticsBusy=false;if(!destroyed)toast(tr("Журнал установки недоступен: ","Installation log unavailable: ")+e.getMessage());});}});
+    }
     private void bundledDialDetails(LinearLayout p,BundledDynamicDial dial){
         Button back=textButton((isFalloutDial(dial)?tr("Человечек","Character"):tr("Предустановленные","Preset faces")));back.setOnClickListener(v->{selectedBundledId=null;rebuildUi();});p.addView(back,ui.fillWrap(0,8));
         p.addView(ui.label(dial.name,24,ui.text),ui.fillWrap(0,12));
@@ -390,6 +682,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     private String friendlyFields(String[] fields){List<String> names=new ArrayList<>();for(String field:fields){switch(field){case "time":names.add(tr("Время","Time"));break;case "date":names.add(tr("Дата","Date"));break;case "steps":names.add(tr("Шаги","Steps"));break;case "calories":names.add(tr("Калории","Calories"));break;case "heartRate":names.add(tr("Пульс","Heart rate"));break;case "battery":names.add(tr("Батарея","Battery"));break;case "weather":names.add(tr("Погода","Weather"));break;case "temperature":names.add(tr("Температура","Temperature"));break;case "distance":names.add(tr("Расстояние","Distance"));break;default:names.add(field);}}return android.text.TextUtils.join(" · ",names);}
     private void restoreCurrent(){
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){restoreNeoCurrent();return;}
         if(latestCurrentDial!=null){
             if(latestCurrentDial.isLocal()){
                 CurrentDialSnapshot snapshot=latestCurrentDial;ImageView target=currentImage;
@@ -409,6 +702,11 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     private void refreshGallery(){
         if(gallery==null)return;
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){
+            if(selectedProjectId==null)refreshNeoGallery(gallery);
+            else refreshNeoProjectDetails(gallery,selectedProjectId);
+            return;
+        }
         if(selectedProjectId!=null){refreshProjectGallery(gallery);return;}
         final LinearLayout target=gallery;target.removeAllViews();int request=++projectGalleryGeneration;
         if(dialEditor!=null&&dialEditor.hasDraft()){
@@ -558,9 +856,10 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     private void importProjectArchive(Uri uri){
         if(projectImportBusy||destroyed)return;projectImportBusy=true;toast(tr("Проверка и импорт проекта…","Verifying and importing project…"));
+        boolean forNeo=prefs.activeFamily()==WatchDiscovery.Family.NEO;
         worker.execute(()->{try{
             DialProjectRepository.Revision imported;
-            try(InputStream input=getContentResolver().openInputStream(uri)){if(input==null)throw new IOException("Не удалось открыть проект");imported=projectRepo.importAsNew(DialProjectArchive.read(input));}
+            try(InputStream input=getContentResolver().openInputStream(uri)){if(input==null)throw new IOException("Не удалось открыть проект");imported=projectRepo.importAsNew(DialProjectArchive.read(input),forNeo);}
             runOnUiThread(()->{projectImportBusy=false;if(destroyed)return;refreshGallery();toast(tr("Проект готов: ","Project ready: ")+imported.project.name);});
         }catch(Exception|OutOfMemoryError error){runOnUiThread(()->{projectImportBusy=false;if(destroyed)return;toast(tr("Импорт остановлен: ","Import stopped: ")+(error instanceof OutOfMemoryError?tr("недостаточно памяти","not enough memory"):error.getMessage()));});}});
     }
@@ -698,12 +997,12 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         runOnUiThread(()->{
             if(destroyed||progress==null)return;
             boolean newOperation=latestDialProgress==null||latestDialProgress.startedAtMs!=progress.startedAtMs;
-            latestDialProgress=progress;if(newOperation)dialProgressHidden=false;
-            if(progress.direct){directInstallUiPending=!progress.terminal();updateDirectInstallButtons();}
-            updateDialProgressButton();
-            if("COMPLETE".equals(progress.phase)||"CANCELLED".equals(progress.phase)){dialProgressHidden=true;dismissDialProgress();updateDialProgressButton();return;}
+            latestDialProgress=progress;if(newOperation)dialProgressHidden=false;updateNeoScreenOn();updateNeoInstallButton();
+            if(progress.direct){directInstallUiPending=!progress.terminal();updateDirectInstallButtons();updateNeoInstallButton();}
+            updateDialProgressButton();updateConnectionState();
+            if(("COMPLETE".equals(progress.phase)||"CANCELLED".equals(progress.phase))&&!progress.error.startsWith("NEO:")){dialProgressHidden=true;dismissDialProgress();updateDialProgressButton();return;}
             if("CONFIRM".equals(progress.phase)){dismissDialProgress();return;}
-            if("CANCELLED".equals(progress.phase)){dismissDialProgress();return;}
+            if("CANCELLED".equals(progress.phase)&&!progress.error.startsWith("NEO:")){dismissDialProgress();return;}
             if(!dialProgressHidden||progress.terminal())showDialInstallProgress();else renderDialProgress();
         });
     }
@@ -722,7 +1021,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
             dialProgressDialog=ui.dialogBuilder().setTitle(tr("Установка циферблата","Watch face installation")).setView(scroll)
                 .setPositiveButton(tr("Свернуть","Minimize"),(d,w)->{dialProgressHidden=true;updateDialProgressButton();})
                 .setNegativeButton(tr("Подключение","Connection"),(d,w)->{dialProgressHidden=true;expansion.tabChanged(activeTab,3);settingsSections.put("watch",true);activeTab=3;rebuildUi();})
-                .setNeutralButton(tr("Экспорт диагностики","Export diagnostics"),(d,w)->{dialProgressHidden=true;exportDiagnostics();}).create();
+                .setNeutralButton(tr("Экспорт диагностики","Export diagnostics"),(d,w)->{dialProgressHidden=true;if(latestDialProgress!=null&&latestDialProgress.error.startsWith("NEO:"))exportNeoDiagnostics();else exportDiagnostics();}).create();
             dialProgressDialog.setCanceledOnTouchOutside(false);
             dialProgressDialog.setOnCancelListener(d->dialProgressHidden=true);
             dialProgressDialog.setOnDismissListener(d->{dialProgressDialog=null;journalUiHandler.removeCallbacks(dialProgressTick);});
@@ -739,7 +1038,9 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         if(dialProgressDialog==null||latestDialProgress==null)return;DialInstallProgress p=latestDialProgress;boolean ru=!"en".equals(prefs.language());
         dialProgressTitle.setText(p.title(ru));
         dialProgressStage.setText(p.stage()==0?tr("Подготовка на телефоне","Preparation on phone"):"COMPLETE".equals(p.phase)?tr("Все этапы завершены","All stages completed"):(p.terminal()?tr("Остановлено на этапе ","Stopped at stage "):tr("Этап ","Stage "))+p.stage()+tr(" из 4"," of 4"));
-        boolean bytes=p.total>0&&!p.terminal();dialProgressBar.setIndeterminate(!bytes&&!p.terminal());
+        boolean neo=p.error.startsWith("NEO:");
+        boolean bytes=p.total>0&&(neo?("UPLOAD".equals(p.activePhase)||p.completed>0):!p.terminal());
+        dialProgressBar.setIndeterminate(!bytes&&!p.terminal());
         dialProgressBar.setProgress("COMPLETE".equals(p.phase)?1000:bytes?(int)Math.min(1000,p.completed*1000/p.total):0);
         dialProgressBytes.setText(bytes?String.format(java.util.Locale.ROOT,"%d%% · %.1f / %.1f KB",Math.min(100,p.completed*100/p.total),p.completed/1024.0,p.total/1024.0):p.terminal()?"":tr("Ожидаю завершения текущего этапа…","Waiting for the current stage…"));
         long seconds=Math.max(0,((p.terminal()?p.updatedAtMs:SystemClock.elapsedRealtime())-p.startedAtMs)/1000);
@@ -751,7 +1052,11 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         dialProgressSteps.setText(lines.toString().trim());dialProgressDetail.setText(p.detail(ru));
         dialProgressDialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(p.terminal()?tr("Закрыть","Close"):tr("Свернуть","Minimize"));
         dialProgressDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(p.terminal());
-        dialProgressDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(p.terminal());
+        Button negative=dialProgressDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        negative.setText(neo&&!p.terminal()?tr("Отменить установку","Cancel installation"):tr("Подключение","Connection"));
+        negative.setEnabled(p.terminal()||neo);
+        String expectedAttempt=neoAttemptId;
+        negative.setOnClickListener(v->{if(neo&&!p.terminal()){if(watch!=null)watch.cancelNeoDial(expectedAttempt);}else{dialProgressHidden=true;dismissDialProgress();expansion.tabChanged(activeTab,3);settingsSections.put("watch",true);activeTab=3;rebuildUi();}});
     }
     private void confirmDynamicInstall(BundledDynamicDial dial,Button installButton){
         if(!directInstallEligible()){onState(tr("Подключите часы и дождитесь окончания текущей установки","Connect the watch and wait for the current installation to finish"));return;}
@@ -893,16 +1198,21 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     private void debug(LinearLayout p){connectionControls(p);}
     private void connectionControls(LinearLayout p){
         p.addView(ui.section(tr("Подключение","Connection")),ui.fillWrap(12,8));
-        LinearLayout c=card();String name=prefs.savedDeviceName().isEmpty()?"TECNO Watch GT":prefs.savedDeviceName();
-        c.addView(ui.label(name,16,ui.text));connectionDetail=ui.label(connected?tr("Часы подключены","Watch connected"):tr("Часы не подключены","Watch disconnected"),13,ui.muted);c.addView(connectionDetail,ui.fillWrap(5,6));
+        LinearLayout c=card();String name=prefs.savedDeviceName().isEmpty()?tr("Выберите часы","Select a watch"):prefs.savedDeviceName();
+        c.addView(ui.label(name,16,ui.text));connectionDetail=ui.label("",13,ui.muted);c.addView(connectionDetail,ui.fillWrap(5,6));
         LinearLayout actions=new LinearLayout(this);
-        Button scan=secondaryButton(tr("Найти часы","Find watch"));scan.setOnClickListener(v->{connectionUiState="Поиск часов…";updateConnectionState();pendingScan=true;if(ensurePermissions()&&watch!=null){pendingScan=false;watch.startScan();}});actions.addView(scan,ui.weighted(1));
-        connect=connected||reconnectWaiting()?secondaryButton(tr("Отключить","Disconnect")):primaryButton(tr("Подключить","Connect"));setEnabledState(connect,connected||reconnectWaiting()?watch!=null:watchFound&&watch!=null);connect.setOnClickListener(v->{if(watch==null)return;if(connected||reconnectWaiting())watch.disconnect();else{connectionPending=true;connectionUiState="Подключение…";updateConnectionState();watch.connectFoundWatch();}});LinearLayout.LayoutParams connectLayout=ui.weighted(1);connectLayout.setMargins(ui.dp(8),0,0,0);actions.addView(connect,connectLayout);c.addView(actions,ui.fillWrap(3,0));
+        Button scan=secondaryButton(tr("Найти часы","Find watch"));setEnabledState(scan,watch==null||!watch.neoInstallActive());scan.setOnClickListener(v->{connectionUiState="Поиск часов…";updateConnectionState();pendingScan=true;if(ensurePermissions()&&watch!=null){pendingScan=false;watch.startScan();}});actions.addView(scan,ui.weighted(1));
+        connect=connected||reconnectWaiting()||connectionPending?secondaryButton(tr("Отключить","Disconnect")):primaryButton(tr("Подключить","Connect"));setEnabledState(connect,connected||reconnectWaiting()||connectionPending?watch!=null:watchFound&&watch!=null);connect.setOnClickListener(v->{if(watch==null)return;if(connected||reconnectWaiting()||connectionPending)watch.disconnect();else{connectionPending=true;connectionUiState="Подключение…";updateConnectionState();watch.connectFoundWatch();}});LinearLayout.LayoutParams connectLayout=ui.weighted(1);connectLayout.setMargins(ui.dp(8),0,0,0);actions.addView(connect,connectLayout);c.addView(actions,ui.fillWrap(3,0));
         status=ui.label(connectionUiState,12,ui.muted);status.setMaxLines(3);status.setEllipsize(android.text.TextUtils.TruncateAt.END);if(!connectionUiState.isEmpty())c.addView(status,ui.fillWrap(8,0));p.addView(c,ui.fillWrap(0,10));
+        updateConnectionState();
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){
+            c.addView(note(neoSummary()),ui.fillWrap(8,0));
+            p.addView(note(tr("Для Watch Neo доступны сведения о заряде, шагах и текущем слоте, а также пересылка выбранных уведомлений. Совместимые циферблаты доступны в каталоге.","Watch Neo supports battery, steps, current slot and forwarding of selected notifications. Compatible watch faces are available in the catalog.")),ui.fillWrap(0,8));
+        }
         p.addView(ui.section(tr("Дата и время часов","Watch date and time")),ui.fillWrap(8,6));
         p.addView(note(tr("Передать текущее время и часовой пояс телефона. После передачи проверьте показание на часах.","Send the phone's current time and time zone. Check the watch display afterwards.")),ui.fillWrap(0,6));
         Button syncTime=secondaryButton(tr("Синхронизировать время","Sync time"));
-        setEnabledState(syncTime,ready&&sessionBinder!=null&&!phoneTimeBusy);
+        setEnabledState(syncTime,(ready||connected&&prefs.activeFamily()==WatchDiscovery.Family.NEO)&&sessionBinder!=null&&!phoneTimeBusy);
         syncTime.setOnClickListener(v->preparePhoneTimeSync());p.addView(syncTime,ui.fillWrap(0,6));
         if(!phoneTimeFeedback.isEmpty())p.addView(note(phoneTimeFeedback),ui.fillWrap(0,8));
         Button export=secondaryButton(tr("Экспортировать диагностику","Export diagnostics"));export.setOnClickListener(v->exportDiagnostics());p.addView(export,ui.fillWrap(0,12));
@@ -916,6 +1226,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     private void preparePhoneTimeSync(){
         if(phoneTimeBusy||sessionBinder==null)return;
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){prepareNeoTimeSync();return;}
         final WatchSessionService.LocalBinder owner=sessionBinder;
         phoneTimeBusy=true;phoneTimeFeedback=tr("Подготавливаю синхронизацию…","Preparing time sync…");requestBackgroundRedraw();
         owner.preparePhoneTimeSync(prepared->{
@@ -935,6 +1246,28 @@ public final class MainActivity extends Activity implements BleWatchSession.List
             phoneTimeDialog.show();
         },reason->{if(destroyed)return;phoneTimeBusy=false;phoneTimeFeedback=phoneTimeError(reason);requestBackgroundRedraw();});
     }
+    private void prepareNeoTimeSync(){
+        WatchSessionService.LocalBinder owner=sessionBinder;
+        WatchSessionService.NeoTimeConfirmation prepared=owner.prepareNeoTimeSync();
+        if(prepared==null){phoneTimeFeedback=phoneTimeError("SESSION_BUSY");requestBackgroundRedraw();return;}
+        phoneTimeBusy=true;
+        String target=java.time.Instant.ofEpochMilli(prepared.phoneTimeMillis).atZone(prepared.zone)
+            .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss XXX",Locale.getDefault()));
+        final boolean[] submitted={false};
+        phoneTimeDialog=ui.dialogBuilder().setTitle(tr("Установить время на часах?","Set watch time?"))
+            .setMessage(tr("Время телефона: ","Phone time: ")+target+"\n"+prepared.zone.getId()+"\n\n"+
+                tr("На часы будет передано актуальное время в момент отправки. После передачи сравните дату и время с телефоном.","The current time at the moment of sending will be sent to the watch. Compare its date and time with the phone afterwards."))
+            .setNegativeButton(tr("Отмена","Cancel"),null)
+            .setPositiveButton(tr("Передать время","Send time"),(dialog,which)->{
+                submitted[0]=true;
+                if(sessionBinder!=owner||!owner.confirmNeoTimeSync(prepared)){
+                    owner.cancelNeoTimeSync(prepared);phoneTimeBusy=false;phoneTimeFeedback=phoneTimeError("CONFIRMATION_CHANGED");
+                }else phoneTimeFeedback=tr("Передаю время…","Sending time…");
+                requestBackgroundRedraw();
+            }).create();
+        phoneTimeDialog.setOnDismissListener(dialog->{phoneTimeDialog=null;if(!submitted[0]){owner.cancelNeoTimeSync(prepared);phoneTimeBusy=false;phoneTimeFeedback="";if(!destroyed)requestBackgroundRedraw();}});
+        phoneTimeDialog.show();
+    }
     private String phoneTimeError(String reason){
         if("BACKEND_UNSUPPORTED".equals(reason))return tr("Синхронизация недоступна для этой версии системы часов.","Time sync is unavailable for this watch system version.");
         if("CONFIRMATION_EXPIRED".equals(reason)||"CONFIRMATION_CHANGED".equals(reason))return tr("Подтверждение устарело: соединение или время телефона изменилось. Откройте синхронизацию заново.","Confirmation is no longer valid: the connection or phone time changed. Open time sync again.");
@@ -943,7 +1276,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     @Override public void onPhoneTimeSyncFinished(boolean success,String detail){
         if(destroyed)return;phoneTimeBusy=false;
-        phoneTimeFeedback=success?tr("Команда принята. Проверьте время на часах.","Command acknowledged. Check the time on the watch."):phoneTimeError(detail);
+        phoneTimeFeedback=success?("NEO_BLUETOOTH_TX".equals(detail)?tr("Передано по Bluetooth. Проверьте время на часах","Transmitted over Bluetooth. Check the time on the watch"):tr("Команда принята. Проверьте время на часах.","Command acknowledged. Check the time on the watch.")):phoneTimeError(detail);
         requestBackgroundRedraw();
     }
     private boolean diagnosticsBusy;
@@ -972,6 +1305,13 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         });
     }
     private void activity(LinearLayout p){
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){
+            p.addView(ui.section("TECNO Watch Neo"),ui.fillWrap(12,8));
+            p.addView(note(neoSummary()),ui.fillWrap(0,10));
+            p.addView(note(tr("Данные получены при подключении. Для нового чтения отключите часы и подключите заново. История активности GT сюда не переносится.","Data was read on connection. Disconnect and reconnect for a fresh read. GT activity history stays separate.")),ui.fillWrap(0,8));
+            return;
+        }
+
         activityRead=null;
         if(!activityHistoryMode&&!historyDay.equals(java.time.LocalDate.now().toString())){historyDay=java.time.LocalDate.now().toString();invalidateHistory();}
         loadActivityHistory();
@@ -1016,7 +1356,10 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         activityRead.setOnClickListener(v->{
             activityReadStarted=true;
             setEnabledState(activityRead,false);
-            watch.runActivitySnapshot();
+            if(watch==null||!watch.runActivitySnapshot()){
+                activityReadStarted=false;setEnabledState(activityRead,true);
+                toast(tr("Часы заняты другой операцией. Обновление не начато.","Watch is busy. Refresh did not start."));
+            }
         }
         );
         if(today)p.addView(activityRead,ui.fillWrap(0,20));
@@ -1117,6 +1460,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         android.widget.Switch forwarding=new android.widget.Switch(this);
         forwarding.setText(tr("Пересылать уведомления на часы","Forward notifications to watch"));
         forwarding.setTextColor(ui.text);ui.toggle(forwarding);
+        boolean neoSelected=prefs.activeFamily()==WatchDiscovery.Family.NEO;
         forwarding.setChecked(access&&prefs.notificationForwardingEnabled());
         forwarding.setOnCheckedChangeListener((button,checked)->{
             if(checked&&!NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName())){
@@ -1126,6 +1470,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
                 return;
             }
             prefs.notificationForwardingEnabled(checked);
+            if(!checked)NotificationForwardingService.clearPending();
             if(checked&&prefs.notificationPackages().isEmpty())chooseNotificationApps();
             else rebuildUi();
         });
@@ -1142,7 +1487,10 @@ public final class MainActivity extends Activity implements BleWatchSession.List
                 tr("Последнее получено: ","Last captured: ")+new SimpleDateFormat("dd.MM HH:mm:ss",Locale.getDefault()).format(new Date(capturedAt))+
                 " · "+notificationState.getString("notification.last-captured-package","");
         notificationCard.addView(note(statusLine),ui.fillWrap(4,0));
-        if(acknowledgedAt>0)notificationCard.addView(note(tr("Последняя команда подтверждена часами: ","Last watch command acknowledged: ")+new SimpleDateFormat("dd.MM HH:mm:ss",Locale.getDefault()).format(new Date(acknowledgedAt))),ui.fillWrap(4,0));
+        long transmittedAt=notificationState.getLong("notification.neo.last-transmitted-at",0L);
+        if(neoSelected&&transmittedAt>0&&prefs.savedDevice().equals(notificationState.getString("notification.neo.last-transmitted-address","")))
+            notificationCard.addView(note(tr("Передано по Bluetooth: ","Transmitted over Bluetooth: ")+new SimpleDateFormat("dd.MM HH:mm:ss",Locale.getDefault()).format(new Date(transmittedAt))),ui.fillWrap(4,0));
+        if(!neoSelected&&acknowledgedAt>0)notificationCard.addView(note(tr("Последняя команда подтверждена часами: ","Last watch command acknowledged: ")+new SimpleDateFormat("dd.MM HH:mm:ss",Locale.getDefault()).format(new Date(acknowledgedAt))),ui.fillWrap(4,0));
         Button setup=secondaryButton(!access?tr("РАЗРЕШИТЬ ДОСТУП В ANDROID","GRANT ACCESS IN ANDROID"):tr("ВЫБРАТЬ ПРИЛОЖЕНИЯ","CHOOSE APPS"));
         setup.setOnClickListener(v->{if(!NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName())){awaitingNotificationPermission=true;startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));}else chooseNotificationApps();});
         notificationCard.addView(setup,ui.fillWrap(8,0));
@@ -1232,6 +1580,11 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         setEnabledState(fetchButton,!city.isEmpty()&&!weatherFetchRunning);
         fetchButton.setOnClickListener(v->fetchPhoneWeather());
         weatherCard.addView(fetchButton,ui.fillWrap(0,6));
+        if(prefs.activeFamily()==WatchDiscovery.Family.NEO){
+            addNeoWeatherControls(weatherCard);
+            p.addView(weatherCard,ui.fillWrap(6,12));
+            return;
+        }
         WeatherDeliveryController.WeeklyStatus weekly=WeatherDeliveryController.weeklyStatus(this);
         android.widget.Switch automatic=new android.widget.Switch(ui.dialogContext());automatic.setText(tr("Погода на часах","Weather on watch"));automatic.setTextColor(ui.text);automatic.setMinHeight(ui.dp(48));ui.toggle(automatic);
         automatic.setChecked(WeatherDeliveryController.automaticWeeklyEnabled(this));automatic.setEnabled(sessionBinder!=null&&!"IN_FLIGHT".equals(weekly.status));
@@ -1240,7 +1593,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
             "PAUSED".equals(weekly.status)?weeklyPauseReason(weekly.reason):"IN_FLIGHT".equals(weekly.status)?tr("Обновляю прогноз и проверяю запись…","Updating forecast and verifying storage…"):
             !ready?tr("Ожидаю готовности часов.","Waiting for the watch to be ready."):phoneSnapshot==null||!new WeatherPayload(phoneSnapshot.snapshot).readyForWeekly()?tr("Ожидаю полный прогноз на неделю.","Waiting for a full weekly forecast."):tr("Автообновление: сегодня и шесть будущих дней.","Automatic updates: today and six future days.");
         weatherCard.addView(note(mode),ui.fillWrap(6,6));
-        if(weekly.enabled&&"PAUSED".equals(weekly.status)){
+        if(weekly.enabled&&"PAUSED".equals(weekly.status)&&!weekly.waitsForFreshWeather()){
             weatherCard.addView(note(tr("Передача на часы приостановлена. ","Watch delivery is paused. ")+weeklyPauseReason(weekly.reason)),ui.fillWrap(6,6));
             Button resume=primaryButton(tr("Возобновить передачу прогноза","Resume forecast delivery"));
             setEnabledState(resume,ready&&sessionBinder!=null);
@@ -1251,6 +1604,42 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         p.addView(weatherCard,ui.fillWrap(6,12));
         Button diagnostics=secondaryButton(tr("ДИАГНОСТИКА ПОГОДЫ","WEATHER DIAGNOSTICS"));
         diagnostics.setOnClickListener(v->showWeatherDiagnostics());p.addView(diagnostics,ui.fillWrap(6,6));
+    }
+    private void addNeoWeatherControls(LinearLayout card){
+        NeoWeatherSettings settings=new NeoWeatherSettings(this);
+        String address=prefs.savedDevice();
+        boolean enabled=settings.enabled(address);
+        NeoWeatherDeliveryState state=settings.load();
+        android.widget.Switch automatic=new android.widget.Switch(ui.dialogContext());
+        automatic.setText(tr("Погода на часах","Weather on watch"));automatic.setTextColor(ui.text);
+        automatic.setMinHeight(ui.dp(48));ui.toggle(automatic);automatic.setChecked(enabled);
+        automatic.setEnabled(sessionBinder!=null&&!address.isEmpty());
+        automatic.setOnCheckedChangeListener((button,on)->{
+            if(sessionBinder==null||!sessionBinder.setNeoWeatherEnabled(on))
+                toast(tr("Настройку погоды не удалось сохранить","Could not save the weather setting"));
+            rebuildUi();
+        });
+        card.addView(automatic,ui.fillWrap(4,6));
+        String status;
+        if(!enabled)status=tr("Передача погоды отключена.","Weather delivery is off.");
+        else if(state.phase==NeoWeatherDeliveryState.Phase.TRANSMITTING)
+            status=tr("Передаю погоду по Bluetooth…","Sending weather over Bluetooth…");
+        else if(state.phase==NeoWeatherDeliveryState.Phase.WAITING_FOR_FRESH)
+            status=tr("После подключения свежий прогноз будет передан автоматически.","Fresh weather will be sent automatically after reconnection.");
+        else if(state.phase==NeoWeatherDeliveryState.Phase.PAUSED){
+            status=tr("Передача остановилась после ошибки. Возобновление ждёт свежего прогноза.","Weather delivery stopped after an error. Resuming waits for fresh weather.");
+            Button resume=secondaryButton(tr("Возобновить передачу","Resume delivery"));
+            setEnabledState(resume,sessionBinder!=null);
+            resume.setOnClickListener(v->{if(sessionBinder!=null&&sessionBinder.resumeNeoWeather())rebuildUi();});
+            card.addView(resume,ui.fillWrap(0,6));
+        }else status=connected
+            ?tr("Свежая погода передаётся автоматически.","Fresh weather is sent automatically.")
+            :tr("Передача начнётся после подключения Watch Neo.","Delivery will start when Watch Neo connects.");
+        card.addView(note(status),ui.fillWrap(6,6));
+        long last=settings.lastTransmission(address);
+        if(last>0)card.addView(note(tr("Передано по Bluetooth ","Transmitted over Bluetooth ")+
+            new SimpleDateFormat("dd.MM HH:mm",Locale.getDefault()).format(new Date(last))+
+            tr(". Проверьте погоду на часах.",". Check weather on the watch.")),ui.fillWrap(6,6));
     }
     private void confirmWeeklyWeather(WeatherDeliveryController.Hold expected){
         if(sessionBinder==null)return;
@@ -1294,11 +1683,12 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         WeatherDeliveryController.Hold weatherHold=WeatherDeliveryController.hold(this);
         WeatherDeliveryController.WeeklyStatus weekly=WeatherDeliveryController.weeklyStatus(this);
         String weeklyLabel=!weekly.enabled?tr("Недельное автообновление выключено.","Weekly automatic updates are disabled."):
+                weekly.waitsForFreshWeather()?weeklyPauseReason(weekly.reason):
                 "PAUSED".equals(weekly.status)?tr("Недельное автообновление остановлено. После проверки причины его нужно включить вручную.","Weekly automatic updates are paused. Review the cause before enabling them again."):
                 "IN_FLIGHT".equals(weekly.status)?tr("Передаю недельный прогноз и проверяю запись…","Transferring the weekly forecast and verifying storage…"):
                 tr("Недельное автообновление включено. Передаются только полные 6 будущих дней.","Weekly automatic updates are enabled. Only all 6 future days are transferred.");
         weatherCard.addView(note(weeklyLabel),ui.fillWrap(6,6));
-        if(weekly.enabled&&"PAUSED".equals(weekly.status))weatherCard.addView(note(weeklyPauseReason(weekly.reason)),ui.fillWrap(6,6));
+        if(weekly.enabled&&"PAUSED".equals(weekly.status)&&!weekly.waitsForFreshWeather())weatherCard.addView(note(weeklyPauseReason(weekly.reason)),ui.fillWrap(6,6));
         if(weekly.enabled&&weatherHold!=null){
             Button weeklyDisable=textButton(tr("Выключить автообновление и принять погоду часов","Disable automatic updates and accept watch weather"));
             setEnabledState(weeklyDisable,sessionBinder!=null&&!"IN_FLIGHT".equals(weekly.status));
@@ -1307,7 +1697,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
                     .setNegativeButton(tr("ОТМЕНА","CANCEL"),null).setPositiveButton(tr("ВЫКЛЮЧИТЬ","DISABLE"),(d,w)->{if(sessionBinder!=null)sessionBinder.resumeWeatherAfterFullExperiment(weatherHold,ok->{onState(ok?tr("Недельное обновление выключено","Weekly updates disabled"):tr("Не удалось изменить режим: дождитесь завершения операции","Could not change mode: wait for the operation to finish"));if(activeTab==3)rebuildUi();});}).show());
             weatherCard.addView(weeklyDisable,ui.fillWrap(0,6));
         }
-        if(!weekly.enabled||"PAUSED".equals(weekly.status)){
+        if(!weekly.enabled||"PAUSED".equals(weekly.status)&&!weekly.waitsForFreshWeather()){
             Button weeklyEnable=primaryButton(weekly.enabled?tr("ВОЗОБНОВИТЬ ПЕРЕДАЧУ ПРОГНОЗА","RESUME FORECAST DELIVERY"):tr("ВКЛЮЧИТЬ НЕДЕЛЬНОЕ АВТООБНОВЛЕНИЕ","ENABLE WEEKLY AUTOMATIC UPDATES"));
             setEnabledState(weeklyEnable,ready&&sessionBinder!=null);
             weeklyEnable.setOnClickListener(v->confirmWeeklyWeather(weatherHold));
@@ -1616,9 +2006,9 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     @Override public void onState(String s){
         latestStatus=s;runOnUiThread(()->{
-            if(s.startsWith("Ищу"))connectionUiState="Поиск часов…";
+            if(s.startsWith("Ищу")||s.startsWith("Подготавливаю поиск")){watchFound=false;connectionPending=false;connectionUiState="Поиск часов…";}
             else if(s.startsWith("Подключаюсь")||s.contains("ищу сервисы")||s.contains("Повторное подключение")||s.contains("Восстанавливаю подключение")){connectionPending=true;connectionUiState="Подключение…";}
-            else if(s.equals("Часы найдены"))connectionUiState="Часы найдены. Нажмите «Подключить».";
+            else if(s.startsWith("Часы найдены"))connectionUiState="Часы найдены. Нажмите «Подключить».";
             else if(s.startsWith("Ошибка подключения")||s.startsWith("Не удалось прочитать сервисы")||s.startsWith("Ошибка подписки")||s.startsWith("Не удалось создать подключение")||s.startsWith("Запуск поиска сервисов")||s.startsWith("Это не GT01")||s.startsWith("Сервис GT01 неполный")){connectionPending=false;connectionUiState="Не удалось подключиться. Повторите подключение или отправьте диагностику.";}
             else if(s.startsWith("Ошибка сканирования")||s.equals("BLE-сканер недоступен"))connectionUiState="Не удалось найти часы. Повторите поиск.";
             else if(s.contains("Bluetooth выключен"))connectionUiState="Включите Bluetooth на телефоне.";
@@ -1658,27 +2048,58 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     private boolean reconnectWaiting(){return !connected&&"Ожидаю часы; переподключение автоматически".equals(latestConnectionMessage);}
     private void updateConnectionState(){
         boolean stopped=connected&&"Часы подключены; команды остановлены".equals(latestConnectionMessage);
-        if(connectionState!=null){connectionState.setText(stopped?tr("Обмен остановлен","Exchange stopped"):reconnectWaiting()?tr("Переподключение","Reconnecting"):connected?tr("Подключено","Connected"):tr("Не подключено","Disconnected"));connectionState.setTextColor(stopped?ui.accent:connected?ui.text:ui.muted);}
-        if(connectionDetail!=null)connectionDetail.setText(reconnectWaiting()?tr("Ожидаю часы. Подключение восстановится автоматически, когда они будут рядом.","Waiting for the watch. Connection will resume automatically when it is nearby."):connected?(latestConnectionMessage==null||latestConnectionMessage.isEmpty()?tr("Часы подключены","Watch connected"):tx(latestConnectionMessage)):connectionUiState.isEmpty()?tr("Часы не подключены","Watch disconnected"):UiText.choose("en".equals(prefs.language()),connectionUiState));
-        if(connect!=null){connect.setText(connected||reconnectWaiting()?tr("Отключить","Disconnect"):tr("Подключить","Connect"));setEnabledState(connect,connected||reconnectWaiting()?watch!=null:watchFound&&watch!=null&&!connectionPending);}
+        boolean neoPending=connectionPending&&prefs.activeFamily()==WatchDiscovery.Family.NEO;
+        boolean neoInstalling=neoPending&&watch!=null&&watch.neoInstallActive();
+        if(connectionState!=null){connectionState.setText(neoInstalling?tr("Установка циферблата","Installing watch face"):neoPending?tr("Подключение","Connecting"):stopped?tr("Обмен остановлен","Exchange stopped"):reconnectWaiting()?tr("Переподключение","Reconnecting"):connected?tr("Подключено","Connected"):tr("Не подключено","Disconnected"));connectionState.setTextColor(stopped||neoInstalling?ui.accent:connected?ui.text:ui.muted);}
+        if(connectionDetail!=null){
+            if(neoInstalling&&latestDialProgress!=null&&latestDialProgress.error.startsWith("NEO:")&&!latestDialProgress.terminal())
+                connectionDetail.setText(latestDialProgress.title(!"en".equals(prefs.language())));
+            else if(neoPending)connectionDetail.setText(tr("Подключаю Watch Neo…","Connecting to Watch Neo…"));
+            else connectionDetail.setText(reconnectWaiting()?tr("Ожидаю часы. Подключение восстановится автоматически, когда они будут рядом.","Waiting for the watch. Connection will resume automatically when it is nearby."):connected?(latestConnectionMessage==null||latestConnectionMessage.isEmpty()?tr("Часы подключены","Watch connected"):tx(latestConnectionMessage)):connectionUiState.isEmpty()?tr("Часы не подключены","Watch disconnected"):UiText.choose("en".equals(prefs.language()),connectionUiState));
+        }
+        if(connect!=null){connect.setText(connected||reconnectWaiting()||connectionPending?tr("Отключить","Disconnect"):tr("Подключить","Connect"));setEnabledState(connect,connected||reconnectWaiting()||connectionPending?watch!=null:watchFound&&watch!=null&&!connectionPending&&!watch.neoInstallActive());}
     }
     private boolean directInstallEligible(){
-        return connected&&watch!=null&&!directInstallUiPending
+        return connected&&watch!=null&&!watch.isNeo()&&!directInstallUiPending
             &&!(latestDialProgress!=null&&latestDialProgress.direct&&!latestDialProgress.terminal());
     }
     private void bindDirectInstallReason(LinearLayout parent,Button button){
         TextView reason=note("");ui.touchTarget(reason);reason.setOnClickListener(v->{if(connected&&latestDialProgress!=null&&!latestDialProgress.terminal())showDialInstallProgress();else{activeTab=3;rebuildUi();}});parent.addView(reason,ui.fillWrap(4,6));directInstallReasons.put(button,reason);updateDirectInstallButtons();
     }
     private void updateDirectInstallButtons(){
-        boolean eligible=directInstallEligible();if(dynamicInstall!=null)setEnabledState(dynamicInstall,eligible);
+        boolean eligible=directInstallEligible();updateNeoInstallButton();if(dynamicInstall!=null)setEnabledState(dynamicInstall,eligible);
         for(Button button:localDirectInstallButtons)setEnabledState(button,eligible);
         for(Map.Entry<Button,TextView> entry:directInstallReasons.entrySet()){
-            entry.getValue().setText(!connected||watch==null?tr("Подключите часы в Настройках","Connect watch in Settings"):tr("Установка уже выполняется. Показать ход","Installation in progress. Show progress"));
+            entry.getValue().setText(watch!=null&&watch.isNeo()?tr("Установка на Watch Neo пока недоступна","Watch Neo installation is not yet available"):!connected||watch==null?tr("Подключите часы в Настройках","Connect watch in Settings"):tr("Установка уже выполняется. Показать ход","Installation in progress. Show progress"));
             entry.getValue().setVisibility(entry.getKey().getVisibility()==View.VISIBLE&&!eligible?View.VISIBLE:View.GONE);
         }
     }
+    private String neoSummary(){
+        if(neoSnapshot==null)return tr("Сведения Watch Neo ещё не прочитаны","Watch Neo data has not been read");
+        return tr("Заряд: ","Battery: ")+(neoSnapshot.batteryPercent<0?"—":neoSnapshot.batteryPercent+"%")
+            +tr(" · шаги: "," · steps: ")+neoSnapshot.steps+tr(" · слот: "," · slot: ")+neoSnapshot.currentSlot;
+    }
+    @Override public void onNeoSnapshot(app.chasovoy.neodiag.NeoSession.Snapshot snapshot){
+        runOnUiThread(()->{neoSnapshot=snapshot;if(prefs.activeFamily()==WatchDiscovery.Family.NEO){latestCurrentDial=null;latestActivitySnapshot=null;sleepHistoryResult=null;latestHeartResult=null;lastWeatherState=null;ready=false;}requestBackgroundRedraw();});
+    }
+    @Override public void onWatchCandidates(long generation,List<WatchDiscovery.Candidate> candidates){
+        runOnUiThread(()->{
+            if(destroyed||candidates==null)return;
+            watchFound=false;connectionPending=false;updateConnectionState();
+            if(candidates.isEmpty()){if(watchSelectionDialog!=null)watchSelectionDialog.dismiss();return;}
+            if(watchSelectionDialog!=null&&watchSelectionDialog.isShowing()&&watchSelectionGeneration==generation)return;
+            if(watchSelectionDialog!=null)watchSelectionDialog.dismiss();
+            watchSelectionGeneration=generation;
+            String[] labels=new String[candidates.size()];
+            for(int i=0;i<labels.length;i++){WatchDiscovery.Candidate c=candidates.get(i);labels[i]=c.name+" · "+c.address.substring(9)+" · "+c.rssi+" dBm";}
+            watchSelectionDialog=ui.dialogBuilder().setTitle(tr("Выберите часы","Choose watch")).setItems(labels,(dialog,index)->{
+                if(watch!=null)watch.selectWatch(generation,candidates.get(index).address);
+            }).setNegativeButton(tr("Отмена","Cancel"),(dialog,which)->{if(watch!=null)watch.disconnect();}).create();
+            watchSelectionDialog.setOnCancelListener(dialog->{if(watch!=null)watch.disconnect();});watchSelectionDialog.show();
+        });
+    }
     @Override public void onConnectionSnapshot(ConnectionSnapshot snapshot){
-        runOnUiThread(()->{if(snapshot!=null){connected=snapshot.isConnected();latestConnectionMessage=snapshot.connectionMessage();if(connected||reconnectWaiting()){connectionPending=false;connectionUiState=reconnectWaiting()?tr("Ожидаю часы; переподключение автоматически","Waiting for watch; automatic reconnect"):snapshot.connectionMessage();}updateConnectionState();updateDirectInstallButtons();}});
+        runOnUiThread(()->{if(snapshot!=null){connected=snapshot.isConnected();ready=snapshot.capabilities().gtFeatures;latestConnectionMessage=snapshot.connectionMessage();if(snapshot.capabilities().family==WatchDiscovery.Family.NEO){connectionPending=snapshot.isConnecting();connectionUiState=latestConnectionMessage;}else if(!connected&&!reconnectWaiting())connectionPending=false;if(connected||reconnectWaiting()){connectionPending=false;connectionUiState=reconnectWaiting()?tr("Ожидаю часы; переподключение автоматически","Waiting for watch; automatic reconnect"):snapshot.connectionMessage();}updateConnectionState();updateDirectInstallButtons();}});
     }
     @Override public void onLog(String s){
         if(log==null||journalRefreshPending)return;
@@ -1692,10 +2113,9 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         return newest;
     }
     @Override public void onWatchFound(String n,String a){
-        prefs.savedDevice(a);prefs.savedDeviceName(n==null?"GT01":n);
-        if(!Objects.equals(historyDeviceAddress,a)){historyDeviceAddress=a==null?"":a;invalidateHistory();latestActivitySnapshot=null;sleepHistoryResult=null;latestHeartResult=null;}
+        if(!Objects.equals(historyDeviceAddress,a)){historyDeviceAddress=a==null?"":a;invalidateHistory();neoSnapshot=null;latestActivitySnapshot=null;sleepHistoryResult=null;latestHeartResult=null;}
         watchFound=true;
-        latestDevice=n==null?"TECNO Watch GT":n;
+        latestDevice=n==null||n.isEmpty()?tr("Часы TECNO","TECNO watch"):n;
         runOnUiThread(()->{
             if(device!=null)device.setText(latestDevice);
             if(connect!=null)setEnabledState(connect,true);
@@ -1745,6 +2165,8 @@ public final class MainActivity extends Activity implements BleWatchSession.List
     }
     private String weeklyPauseReason(String reason){
         if(reason==null||reason.isEmpty())return tr("Передача остановлена; прочитайте погоду часов перед возобновлением.","Transfer stopped; read watch weather before resuming.");
+        if(WeatherDeliveryController.PREWRITE_LINK_LOST.equals(reason)||WeatherDeliveryController.LEGACY_TIMEOUT.equals(reason))
+            return tr("Ожидаю соединения и нового прогноза. Перед отправкой приложение проверит погоду на часах.","Waiting for a connection and a new forecast. Watch weather will be checked before sending.");
         reason=reason.toUpperCase(Locale.ROOT);
         if(reason.endsWith("WEATHERENABLE MUST BE INTEGER 0"))return tr("Предыдущая версия отклонила пустую погоду при включённой функции. Это состояние теперь поддерживается. Прочитайте погоду часов, обновите прогноз на телефоне и возобновите недельное обновление.","The previous version refused empty weather while the feature was enabled. This state is now supported. Read watch weather, refresh the phone forecast, then resume weekly updates.");
         if(reason.contains("SELECTION"))return tr("Изменён город или источник. Автообновление остановлено; проверьте новые настройки в диагностике погоды.","The city or source changed. Automatic updates stopped; review the new settings in weather diagnostics.");
@@ -1884,7 +2306,7 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         runOnUiThread(()->{onState(ok?tr("Phosphor восстановлен и проверен; соединение закрыто","Phosphor restored and verified; connection closed"):tr("Историческое восстановление недоступно в публичной версии","Historical recovery is unavailable in the public release"));onLog("FRAGMENT_RECOVERY terminal success="+ok);if(fragmentRecovery!=null)setEnabledState(fragmentRecovery,ready);});
     }
     @Override public void onConnectionReset(){
-        runOnUiThread(()->{connected=false;ready=false;if(healthReadPending){healthReadPending=false;expansion.readFeedback(tr("Обновление остановлено. Сохранённые данные доступны.","Refresh stopped. Saved data is available."),false);}if(activityReadStarted){activityReadStarted=false;expansion.readFeedback(tr("Обновление остановлено. Сохранённые данные доступны.","Refresh stopped. Saved data is available."),false);}updateConnectionState();updateDirectInstallButtons();if(dynamicRecovery!=null)setEnabledState(dynamicRecovery,false);if(stagingAcquisition!=null)setEnabledState(stagingAcquisition,false);if(fragmentRecovery!=null)setEnabledState(fragmentRecovery,false);});
+        runOnUiThread(()->{latestCurrentDial=null;latestActivitySnapshot=null;lastWeatherState=null;latestActivity="";if(prefs.activeFamily()==WatchDiscovery.Family.NEO){phoneTimeBusy=false;phoneTimeFeedback="";}sleepHistoryResult=null;latestHeartResult=null;invalidateHistory();connected=false;ready=false;connectionPending=false;if(healthReadPending){healthReadPending=false;expansion.readFeedback(tr("Обновление остановлено. Сохранённые данные доступны.","Refresh stopped. Saved data is available."),false);}if(activityReadStarted){activityReadStarted=false;expansion.readFeedback(tr("Обновление остановлено. Сохранённые данные доступны.","Refresh stopped. Saved data is available."),false);}updateConnectionState();updateDirectInstallButtons();if(dynamicRecovery!=null)setEnabledState(dynamicRecovery,false);if(stagingAcquisition!=null)setEnabledState(stagingAcquisition,false);if(fragmentRecovery!=null)setEnabledState(fragmentRecovery,false);});
     }
     private void setEnabledState(Button button,boolean enabled){
         button.setEnabled(enabled);
@@ -1957,21 +2379,39 @@ public final class MainActivity extends Activity implements BleWatchSession.List
         if(base!=null&&!base.isRecycled())base.recycle();
         super.onDestroy();
     }
-    private void navigateBack(){if(expansion!=null&&expansion.back(activeTab))return;if(activeTab==1||activeTab==4){activeTab=3;rebuildUi();}else if(activeTab==0&&selectedProjectId!=null){selectedProjectId=null;rebuildUi();}else if(activeTab==0&&selectedBundledId!=null){selectedBundledId=null;rebuildUi();}else if(activeTab==0&&!myDialCategory&&falloutFolder){falloutFolder=false;rebuildUi();}else finish();}
+    private void navigateBack(){if(expansion!=null&&expansion.back(activeTab))return;if(activeTab==1||activeTab==4){activeTab=3;rebuildUi();}else if(activeTab==0&&prefs.activeFamily()==WatchDiscovery.Family.NEO&&selectedNeoId!=null){selectedNeoId=null;rebuildUi();}else if(activeTab==0&&selectedProjectId!=null){selectedProjectId=null;rebuildUi();}else if(activeTab==0&&selectedBundledId!=null){selectedBundledId=null;rebuildUi();}else if(activeTab==0&&!myDialCategory&&falloutFolder){falloutFolder=false;rebuildUi();}else finish();}
     // Legacy phones use this callback; Android 13+ uses OnBackInvokedDispatcher above.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
-    @Override protected void onSaveInstanceState(Bundle out){captureScreenState();Bundle savedScreens=new Bundle();for(Map.Entry<String,Bundle> entry:screenStates.entrySet())savedScreens.putBundle(entry.getKey(),entry.getValue());out.putBundle("ui.screens",savedScreens);if(dialEditor!=null)dialEditor.saveState(out);Bundle savedSettings=new Bundle();for(Map.Entry<String,Boolean> section:settingsSections.entrySet())savedSettings.putBoolean(section.getKey(),section.getValue());out.putBundle("ui.settings.sections",savedSettings);out.putInt("tab",activeTab);out.putBoolean("health.pending",healthReadPending);out.putLong("health.requestedAt",healthRequestedAt);out.putString("health.profile",healthPendingProfile);out.putInt("position",selectedPosition);out.putInt("color",selectedColor);out.putString("editingId",editingId);out.putString("bundledDetail",selectedBundledId);out.putString("projectDetail",selectedProjectId);out.putBoolean("myDialCategory",myDialCategory);out.putBoolean("falloutFolder",falloutFolder);out.putInt("myDialPage",myDialPage);out.putString("historyDay",historyDay);out.putBoolean("activityHistoryMode",activityHistoryMode);out.putBoolean("activityHistoryDaySelected",activityHistoryDaySelected);if(expansion!=null)expansion.save(out);super.onSaveInstanceState(out);}
+    @Override protected void onSaveInstanceState(Bundle out){captureScreenState();Bundle savedScreens=new Bundle();for(Map.Entry<String,Bundle> entry:screenStates.entrySet())savedScreens.putBundle(entry.getKey(),entry.getValue());out.putBundle("ui.screens",savedScreens);if(dialEditor!=null)dialEditor.saveState(out);Bundle savedSettings=new Bundle();for(Map.Entry<String,Boolean> section:settingsSections.entrySet())savedSettings.putBoolean(section.getKey(),section.getValue());out.putBundle("ui.settings.sections",savedSettings);out.putInt("tab",activeTab);out.putBoolean("health.pending",healthReadPending);out.putLong("health.requestedAt",healthRequestedAt);out.putString("health.profile",healthPendingProfile);out.putInt("position",selectedPosition);out.putInt("color",selectedColor);out.putString("editingId",editingId);out.putString("bundledDetail",selectedBundledId);out.putString("neoDetail",selectedNeoId);out.putString("projectDetail",selectedProjectId);out.putBoolean("myDialCategory",myDialCategory);out.putBoolean("falloutFolder",falloutFolder);out.putInt("myDialPage",myDialPage);out.putString("historyDay",historyDay);out.putBoolean("activityHistoryMode",activityHistoryMode);out.putBoolean("activityHistoryDaySelected",activityHistoryDaySelected);if(expansion!=null)expansion.save(out);super.onSaveInstanceState(out);}
     private void dependency(String text){String op=OperationJournal.get(this).begin("device_gate","requested","COMPILE_PROFILE",prefs.savedDevice());OperationJournal.get(this).stage(op,"device_gate","requested","BLOCKED","BLOCKED","DEPENDENCY_REQUIRED",0,0,0);ui.dialogBuilder().setTitle(tx("Условия выполнения")).setMessage(text).setPositiveButton(tx("Закрыть"),null).show();}
     private boolean explicitHealthResult(TsdbReadProtocol.Result result,String profile){return healthReadPending&&profile.equals(healthPendingProfile)&&(result==null||profile.equals(result.profile)&&result.receivedAt>=healthRequestedAt);}
     private void confirmHealth(boolean sleep){confirmHealthProfile(sleep?"SLEEP_PAGE":"HEART_LAST");}
     private void confirmHealthProfile(String profile){
-        if(healthReadPending||expansion.measurementsBusy())return;if(watch==null||!ready){toast(tr("Подключите часы в Настройках","Connect the watch in Settings"));return;}
+        if(healthReadPending||expansion.measurementsBusy())return;
+        boolean neo=connected&&watch!=null&&watch.isNeo();
+        if(watch==null||!ready&&!neo){toast(tr("Подключите часы в Настройках","Connect the watch in Settings"));return;}
         healthReadPending=true;healthPendingProfile=profile;healthRequestedAt=System.currentTimeMillis();expansion.readFeedback("SLEEP_PAGE".equals(profile)?tr("Обновляю сон…","Refreshing sleep…"):"SPO2_PAGE".equals(profile)?tr("Обновляю SpO₂…","Refreshing SpO₂…"):tr("Обновляю пульс…","Refreshing heart rate…"),true);
-        if(sessionBinder!=null)sessionBinder.readFreshHealth(profile,healthRequestedAt);else{healthReadPending=false;expansion.readFeedback(tr("Служба часов недоступна. Подключитесь снова.","Watch service unavailable. Connect again."),false);}
+        if(sessionBinder==null||!sessionBinder.readFreshHealth(profile,healthRequestedAt))stopHealthRefresh();
+    }
+    private void stopHealthRefresh(){
+        if(!healthReadPending)return;
+        healthReadPending=false;healthRequestedAt=0;healthPendingProfile="";
+        expansion.readFeedback(tr("Обновление остановлено. Сохранённые данные доступны.","Refresh stopped. Saved data is available."),false);
+    }
+    @Override public void onNeoHealthFinished(long requestedAt,int count){
+        runOnUiThread(()->{
+            if(destroyed||!healthReadPending||healthRequestedAt!=requestedAt)return;
+            if(count<0){stopHealthRefresh();return;}
+            boolean oxygen="SPO2_PAGE".equals(healthPendingProfile),sleep="SLEEP_PAGE".equals(healthPendingProfile);
+            healthReadPending=false;healthRequestedAt=0;healthPendingProfile="";
+            String message=oxygen
+                ?(count==0?tr("В ответе часов нет измерений SpO₂.","The watch returned no SpO₂ measurements."):tr("Показания SpO₂ обновлены.","SpO₂ measurements refreshed."))
+                :sleep?(count==0?tr("Часы не вернули завершённых интервалов сна.","The watch returned no closed sleep intervals."):tr("Длительности стадий сна сохранены.","Sleep stage durations saved."))
+                :(count==0?tr("В ответе часов нет измерений пульса.","The watch returned no heart rate measurements."):tr("Измерения пульса за сегодня обновлены.","Today's heart rate measurements refreshed."));
+            expansion.readFeedback(message,false);
+            expansion.refresh(false);
+        });
     }
 
 }
-
-
-

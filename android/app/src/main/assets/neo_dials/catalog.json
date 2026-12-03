@@ -1,0 +1,1258 @@
+{
+  "schemaVersion": 1,
+  "family": "NEO",
+  "template": 146,
+  "fileApi": 35,
+  "fileFeature": 1,
+  "width": 466,
+  "height": 466,
+  "items": [
+    {
+      "id": "speedpulse-original",
+      "name": "SpeedPulse · оригинал",
+      "displayFields": [
+        "time",
+        "date",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Оригинал",
+          "binAsset": "neo_dials/speedpulse-original.bin",
+          "previewAsset": "neo_dials/speedpulse-original.png",
+          "sizeBytes": 364716,
+          "sha256": "3a5f283ea8189524303cb78da48cef12abd31c6f9006e60495903cca21ec4c5d"
+        }
+      ]
+    },
+    {
+      "id": "neo-static",
+      "name": "Человечек · без анимации",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-static/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-static/phosphor/preview.png",
+          "sizeBytes": 484816,
+          "sha256": "2486bf19a6a402ca1f418e5251f3e33412ab67d27465093cfceacd3f561c6049"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-static/amber/face.bin",
+          "previewAsset": "neo_dials/neo-static/amber/preview.png",
+          "sizeBytes": 481032,
+          "sha256": "961d9674959dd16f9bb9bda3367ad028a20a2560a334b2379d2e8c20eda26ccc"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-static/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-static/cyan/preview.png",
+          "sizeBytes": 484860,
+          "sha256": "d2d33ad8d5c3c43e0132a449e938de60bdb852b1d578b78fd2281de8d6782efd"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-static/white/face.bin",
+          "previewAsset": "neo_dials/neo-static/white/preview.png",
+          "sizeBytes": 482904,
+          "sha256": "2b793ef7d7a9447a08c721591e4e2a20791b17c9c0a039638a2a7ce8cf362c69"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-static/red/face.bin",
+          "previewAsset": "neo_dials/neo-static/red/preview.png",
+          "sizeBytes": 480940,
+          "sha256": "3038ebc54476e14a921ae6bb2bbdb6fa17ba93bcf206850c0404801747aaa3c2"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-static/violet/face.bin",
+          "previewAsset": "neo_dials/neo-static/violet/preview.png",
+          "sizeBytes": 480952,
+          "sha256": "59794207e01e35f368402dfedbeb792f4b1a1619dade1d9f1f76597ec14d6d57"
+        }
+      ]
+    },
+    {
+      "id": "neo-walk",
+      "name": "Шагающий человечек",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-walk/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-walk/phosphor/preview.png",
+          "sizeBytes": 524384,
+          "sha256": "17518ec71a99afa5113bdafb430d7b7ee31b132491709bb3b9e2ad5b50be1db5"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-walk/amber/face.bin",
+          "previewAsset": "neo_dials/neo-walk/amber/preview.png",
+          "sizeBytes": 521692,
+          "sha256": "166d57bb151b85c3f0fdd872384cb518b867d7843d2c7bd369f568436e09e491"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-walk/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-walk/cyan/preview.png",
+          "sizeBytes": 525016,
+          "sha256": "bc1392a0cdaaf39e732cde7e51366ac84eca38814c31d45b1a043752cbe29bd8"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-walk/white/face.bin",
+          "previewAsset": "neo_dials/neo-walk/white/preview.png",
+          "sizeBytes": 522516,
+          "sha256": "a763620e8286f6bff9c8d1c29369e89ed270f13a42964c092453684bf47e05c4"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-walk/red/face.bin",
+          "previewAsset": "neo_dials/neo-walk/red/preview.png",
+          "sizeBytes": 515984,
+          "sha256": "9d9498c6b428b7d64d8e06248602c27fd14d70b83652281de7fbab5294f0c374"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-walk/violet/face.bin",
+          "previewAsset": "neo_dials/neo-walk/violet/preview.png",
+          "sizeBytes": 517524,
+          "sha256": "e5db0f39cc19f5966bc1f54937a2d612c850c6420a3ad18a58820959b30715ef"
+        }
+      ]
+    },
+    {
+      "id": "neo-rpg",
+      "name": "Человечек, стреляющий из РПГ",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-rpg/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-rpg/phosphor/preview.png",
+          "sizeBytes": 508612,
+          "sha256": "c601bece5469a81dd5dd3d8855039ec672227df7a729d096b794dbdc53dfe88b"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-rpg/amber/face.bin",
+          "previewAsset": "neo_dials/neo-rpg/amber/preview.png",
+          "sizeBytes": 506256,
+          "sha256": "7eb406d53fc4763a171e35e61e766f31dd15f541e36fe6c33032cb27fb9ad043"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-rpg/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-rpg/cyan/preview.png",
+          "sizeBytes": 508528,
+          "sha256": "164ec8ee6589185ee0a49673ffe5761dc86cc012d3d9e25418cc71ccdc8f72f2"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-rpg/white/face.bin",
+          "previewAsset": "neo_dials/neo-rpg/white/preview.png",
+          "sizeBytes": 508988,
+          "sha256": "7ef2ca70ac520c8d63112193d1507b0d98d81636a91b4a9a989309e8fe32b72e"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-rpg/red/face.bin",
+          "previewAsset": "neo_dials/neo-rpg/red/preview.png",
+          "sizeBytes": 502476,
+          "sha256": "f15e781eac1010a0e414c7dc3617773b5441825b8c20f9b45644639dab2fda5f"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-rpg/violet/face.bin",
+          "previewAsset": "neo_dials/neo-rpg/violet/preview.png",
+          "sizeBytes": 504712,
+          "sha256": "10b38e1c0c346168b07b1e550f4d20682d7056f1164e18bf1f623a8c37e58783"
+        }
+      ]
+    },
+    {
+      "id": "neo-auto",
+      "name": "Человечек, стреляющий из автомата",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-auto/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-auto/phosphor/preview.png",
+          "sizeBytes": 505552,
+          "sha256": "9591b4f03d060d72436cf9fffab695fc65fbc05a1167eb10af8069f1e0982b1d"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-auto/amber/face.bin",
+          "previewAsset": "neo_dials/neo-auto/amber/preview.png",
+          "sizeBytes": 503840,
+          "sha256": "17ea2fbd802e7667e7f62126946a5c3264d5b0e197741aa3e4b70a4be88d60ce"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-auto/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-auto/cyan/preview.png",
+          "sizeBytes": 507004,
+          "sha256": "fabac95c45ee8b6e84452368b97c18847294d267bc8a6316e19b4aae228be5c3"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-auto/white/face.bin",
+          "previewAsset": "neo_dials/neo-auto/white/preview.png",
+          "sizeBytes": 506620,
+          "sha256": "48a2cf871d629aab8b8d132ddb98a49945d0466363378a83c9470711ee169bb6"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-auto/red/face.bin",
+          "previewAsset": "neo_dials/neo-auto/red/preview.png",
+          "sizeBytes": 502356,
+          "sha256": "5b870f2fe71a53e74e1cda404a5d10b396d4ac1f9095e9436a4673d81f92852c"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-auto/violet/face.bin",
+          "previewAsset": "neo_dials/neo-auto/violet/preview.png",
+          "sizeBytes": 503780,
+          "sha256": "b516eb30b9e95997c800ad6f8053688749879549af88e7304c3d48a0371a7043"
+        }
+      ]
+    },
+    {
+      "id": "neo-stranger",
+      "name": "Таинственный незнакомец",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-stranger/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-stranger/phosphor/preview.png",
+          "sizeBytes": 526344,
+          "sha256": "0a412e5f285984d82406b34711ed49e14a918a3f967b8a34d28df3899a265eb0"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-stranger/amber/face.bin",
+          "previewAsset": "neo_dials/neo-stranger/amber/preview.png",
+          "sizeBytes": 523120,
+          "sha256": "09afcbabf1c1cb869764e1cbde5555bb71bf1faa9dcca86aa8c7732de09ae316"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-stranger/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-stranger/cyan/preview.png",
+          "sizeBytes": 526688,
+          "sha256": "bd4717a4a9f4119c207383451bbac91a291d77eae91bda65740672cf2ac4977b"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-stranger/white/face.bin",
+          "previewAsset": "neo_dials/neo-stranger/white/preview.png",
+          "sizeBytes": 528160,
+          "sha256": "e86b5fdc4bab7f0a21cee50b5ac880adb438d08df669cca5eaabd1e08b5c7c2d"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-stranger/red/face.bin",
+          "previewAsset": "neo_dials/neo-stranger/red/preview.png",
+          "sizeBytes": 518984,
+          "sha256": "a67b6c65f489666b36129c7c436ca0d90ef854b9472bce249747a62128625ae3"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-stranger/violet/face.bin",
+          "previewAsset": "neo_dials/neo-stranger/violet/preview.png",
+          "sizeBytes": 523700,
+          "sha256": "e2b35571162918a6d5d41c1b8419b0164874937a4ef863476c39fee7fa8212b1"
+        }
+      ]
+    },
+    {
+      "id": "neo-savant",
+      "name": "Человечек с озарением",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-savant/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-savant/phosphor/preview.png",
+          "sizeBytes": 534160,
+          "sha256": "71a2d318c461feecc22572cf25b8a21d760b56fe875eec6dcb0c14a9f2838894"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-savant/amber/face.bin",
+          "previewAsset": "neo_dials/neo-savant/amber/preview.png",
+          "sizeBytes": 527828,
+          "sha256": "e55c5335f76f32cb40e73a4d024fd01c912f21d4746e140c16512e7637f913fd"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-savant/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-savant/cyan/preview.png",
+          "sizeBytes": 539184,
+          "sha256": "cc59c5a9e8ff22007ae70f75a563fd1ffe1b45184a5809419e8375cc736e65ff"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-savant/white/face.bin",
+          "previewAsset": "neo_dials/neo-savant/white/preview.png",
+          "sizeBytes": 539052,
+          "sha256": "8b0ae9cd3f27c637dd8c498d1faa5c1c0fc9dc01c92f8a79c259cbdd2a9c0e33"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-savant/red/face.bin",
+          "previewAsset": "neo_dials/neo-savant/red/preview.png",
+          "sizeBytes": 523428,
+          "sha256": "70632b5c1696de9b20fff2d04b4d2263098d0ebb0766a87c8a9b070d4e953064"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-savant/violet/face.bin",
+          "previewAsset": "neo_dials/neo-savant/violet/preview.png",
+          "sizeBytes": 528748,
+          "sha256": "c64125f2067ee195ec4f26593a2d4d4eefd36459d53cb621ef2ea6955eb1adf3"
+        }
+      ]
+    },
+    {
+      "id": "neo-thumb",
+      "name": "Человечек под ядерным взрывом",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-thumb/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-thumb/phosphor/preview.png",
+          "sizeBytes": 527352,
+          "sha256": "e9747c23be3962ece305911b93d1a0cd668cde40c73e3181784b60e377061134"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-thumb/amber/face.bin",
+          "previewAsset": "neo_dials/neo-thumb/amber/preview.png",
+          "sizeBytes": 521532,
+          "sha256": "fa1c7eab67f44f81e399fb305bf332b02236055b9b04396f5ee4a0bc8c71c075"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-thumb/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-thumb/cyan/preview.png",
+          "sizeBytes": 522992,
+          "sha256": "e196d5a097fed1c0ac9cd77852f31fa065d55ba43b66a5a621cee333eb90069e"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-thumb/white/face.bin",
+          "previewAsset": "neo_dials/neo-thumb/white/preview.png",
+          "sizeBytes": 526284,
+          "sha256": "5e0f0371d185b88515d925d5ed4257766e1d49075eaf9eeab0b0a1798ddb2f44"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-thumb/red/face.bin",
+          "previewAsset": "neo_dials/neo-thumb/red/preview.png",
+          "sizeBytes": 516024,
+          "sha256": "a60af08201e6a293b9900498d3e60dda55e98a92ffce7330e071952662bca0d1"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-thumb/violet/face.bin",
+          "previewAsset": "neo_dials/neo-thumb/violet/preview.png",
+          "sizeBytes": 522076,
+          "sha256": "01654bdd9b5d5aa12d48f8705e1b516d289636e4a97f793fc850a3964710ceaf"
+        }
+      ]
+    },
+    {
+      "id": "neo-bottle",
+      "name": "Пьющий человечек",
+      "displayFields": [
+        "time",
+        "calories",
+        "heartRate",
+        "steps",
+        "battery",
+        "distance"
+      ],
+      "defaultPaletteId": "phosphor",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Зелёный",
+          "binAsset": "neo_dials/neo-bottle/phosphor/face.bin",
+          "previewAsset": "neo_dials/neo-bottle/phosphor/preview.png",
+          "sizeBytes": 589608,
+          "sha256": "852e43ca06155cd64e1682636ce590792751cbed6a78a0cf46ac1ced5acc9d1e"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "binAsset": "neo_dials/neo-bottle/amber/face.bin",
+          "previewAsset": "neo_dials/neo-bottle/amber/preview.png",
+          "sizeBytes": 582024,
+          "sha256": "04d0a9e9e00365cda517afc3a0490203756776f3f018a7895f81138f41b66670"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Циан",
+          "binAsset": "neo_dials/neo-bottle/cyan/face.bin",
+          "previewAsset": "neo_dials/neo-bottle/cyan/preview.png",
+          "sizeBytes": 588712,
+          "sha256": "66d4857d0fd8e6bafa1ea9f78a673df847721ec817fd6021b444e8352b5e0b0a"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "binAsset": "neo_dials/neo-bottle/white/face.bin",
+          "previewAsset": "neo_dials/neo-bottle/white/preview.png",
+          "sizeBytes": 582800,
+          "sha256": "cee26c93da49c803d926c32e7411a5177566ab3fed224eb88d21bb7dd0d9b231"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "binAsset": "neo_dials/neo-bottle/red/face.bin",
+          "previewAsset": "neo_dials/neo-bottle/red/preview.png",
+          "sizeBytes": 575172,
+          "sha256": "e0700229453f990091eb1f355fd3112b95ebed36adbfaabaff7412a7e2df8ca9"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "binAsset": "neo_dials/neo-bottle/violet/face.bin",
+          "previewAsset": "neo_dials/neo-bottle/violet/preview.png",
+          "sizeBytes": 577260,
+          "sha256": "6d7d1c8c729dc82ab8a0c11493e22005282801b8394e78335f2e69cddb740901"
+        }
+      ]
+    },
+    {
+      "id": "pipboy01",
+      "name": "Человечек · классический",
+      "defaultPaletteId": "phosphor",
+      "displayFields": [
+        "time",
+        "steps",
+        "heartRate",
+        "distance"
+      ],
+      "motion": "static",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Фосфор",
+          "color": "#FF32FF9A",
+          "binAsset": "neo_dials/pipboy01/phosphor/face.bin",
+          "previewAsset": "neo_dials/pipboy01/phosphor/preview.png",
+          "sizeBytes": 507832,
+          "sha256": "220430b347df6e4b21bcd4b93e2f2a5fdd567d3e27ddb46957803f338a33b999"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "color": "#FFFFB02E",
+          "binAsset": "neo_dials/pipboy01/amber/face.bin",
+          "previewAsset": "neo_dials/pipboy01/amber/preview.png",
+          "sizeBytes": 506688,
+          "sha256": "1d2cc57309efb285cd7edc31a9b8b3e6a9788558daaff981c7b1538eb4ce799c"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Голубой",
+          "color": "#FF46E8FF",
+          "binAsset": "neo_dials/pipboy01/cyan/face.bin",
+          "previewAsset": "neo_dials/pipboy01/cyan/preview.png",
+          "sizeBytes": 506748,
+          "sha256": "81cf1b6ab751d71ce86412f1e7272994e782cc9e58a8abe833adb9c2b1f30937"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "color": "#FFF2F5ED",
+          "binAsset": "neo_dials/pipboy01/white/face.bin",
+          "previewAsset": "neo_dials/pipboy01/white/preview.png",
+          "sizeBytes": 506608,
+          "sha256": "8f844ec964ab581b174391c5e8605adb06bdfdc4b5b79d103baf533c2b7e3c79"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "color": "#FFFF4C47",
+          "binAsset": "neo_dials/pipboy01/red/face.bin",
+          "previewAsset": "neo_dials/pipboy01/red/preview.png",
+          "sizeBytes": 506636,
+          "sha256": "8de9baff3fabe78d507d9479a2bfa91ef3ee0d36c85473390e35553da30e7f5a"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "color": "#FFD97BFF",
+          "binAsset": "neo_dials/pipboy01/violet/face.bin",
+          "previewAsset": "neo_dials/pipboy01/violet/preview.png",
+          "sizeBytes": 508944,
+          "sha256": "6d2d0d35b57a03a92dd4bfa1f39a7510842200cca893f901fe502869c067504d"
+        }
+      ]
+    },
+    {
+      "id": "pixbot",
+      "name": "Pixel Deck",
+      "defaultPaletteId": "ice",
+      "displayFields": [
+        "time",
+        "steps",
+        "heartRate",
+        "distance",
+        "battery"
+      ],
+      "motion": "seconds",
+      "variants": [
+        {
+          "paletteId": "ice",
+          "name": "Ледяной",
+          "color": "#FF72FFF4",
+          "binAsset": "neo_dials/pixbot/ice/face.bin",
+          "previewAsset": "neo_dials/pixbot/ice/preview.png",
+          "sizeBytes": 464400,
+          "sha256": "0660aeeabcad2e694f3005a1c883fc147c3b238cc16f6d337a167a7cc82f7e87"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "color": "#FFFFB43B",
+          "binAsset": "neo_dials/pixbot/amber/face.bin",
+          "previewAsset": "neo_dials/pixbot/amber/preview.png",
+          "sizeBytes": 464548,
+          "sha256": "88498bd8ff5bc8df22e469fdc7b6f29db91fea91972cb3f19f08360089c3810f"
+        },
+        {
+          "paletteId": "vfd",
+          "name": "VFD-зелёный",
+          "color": "#FF62FFB5",
+          "binAsset": "neo_dials/pixbot/vfd/face.bin",
+          "previewAsset": "neo_dials/pixbot/vfd/preview.png",
+          "sizeBytes": 466308,
+          "sha256": "0f25f8204e969c37ddfd5023463ef8ce5f29b2ab9b9fda0b86a532a3d1a5a37f"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "color": "#FFFF5954",
+          "binAsset": "neo_dials/pixbot/red/face.bin",
+          "previewAsset": "neo_dials/pixbot/red/preview.png",
+          "sizeBytes": 464268,
+          "sha256": "6e12f9494518397d3c80d29ca6f8cbe87fec6af4dfeaaf82eae50729bd35c4ea"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "color": "#FFD985FF",
+          "binAsset": "neo_dials/pixbot/violet/face.bin",
+          "previewAsset": "neo_dials/pixbot/violet/preview.png",
+          "sizeBytes": 466088,
+          "sha256": "2c6a8a85b2a1efa2c7ef523d19151d33f0e9f108e07f6d4e47b216799846668c"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "color": "#FFF4F4EC",
+          "binAsset": "neo_dials/pixbot/white/face.bin",
+          "previewAsset": "neo_dials/pixbot/white/preview.png",
+          "sizeBytes": 465000,
+          "sha256": "c73a4c9ee045c91021ab5bd9df99b0f5f52e3aafbe24e41d579b753711038047"
+        }
+      ]
+    },
+    {
+      "id": "bitax",
+      "name": "Nixie Core",
+      "defaultPaletteId": "amber",
+      "displayFields": [
+        "time",
+        "steps",
+        "heartRate",
+        "distance",
+        "battery"
+      ],
+      "motion": "seconds",
+      "variants": [
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "color": "#FFFF7A16",
+          "binAsset": "neo_dials/bitax/amber/face.bin",
+          "previewAsset": "neo_dials/bitax/amber/preview.png",
+          "sizeBytes": 546932,
+          "sha256": "0659ca62296305bcfb5fd70d632e275d8c01f252508fa4c47ce680623df740da"
+        },
+        {
+          "paletteId": "copper",
+          "name": "Медный",
+          "color": "#FFE9854C",
+          "binAsset": "neo_dials/bitax/copper/face.bin",
+          "previewAsset": "neo_dials/bitax/copper/preview.png",
+          "sizeBytes": 546904,
+          "sha256": "8cfc954873a089e526dc033aac2b666c0d82060fb22eae46be8b316d97c19c53"
+        },
+        {
+          "paletteId": "redorange",
+          "name": "Красно-оранжевый",
+          "color": "#FFFF481E",
+          "binAsset": "neo_dials/bitax/redorange/face.bin",
+          "previewAsset": "neo_dials/bitax/redorange/preview.png",
+          "sizeBytes": 546932,
+          "sha256": "96627468cc380c5a0676fc4a1ac70ccf0ceab29743044cd99272a11d5a9f3869"
+        },
+        {
+          "paletteId": "gold",
+          "name": "Золотой",
+          "color": "#FFFFD247",
+          "binAsset": "neo_dials/bitax/gold/face.bin",
+          "previewAsset": "neo_dials/bitax/gold/preview.png",
+          "sizeBytes": 546932,
+          "sha256": "8a7f304826f92214d02bcb036c2ee1cd0f88a4dcb9e68899e11876ac54e6eee3"
+        },
+        {
+          "paletteId": "ice",
+          "name": "Ледяной",
+          "color": "#FF6EEBFF",
+          "binAsset": "neo_dials/bitax/ice/face.bin",
+          "previewAsset": "neo_dials/bitax/ice/preview.png",
+          "sizeBytes": 546932,
+          "sha256": "9b3e28466767190de268aa43446b68a88f69760fdcd988280d5dff0b97fbeb81"
+        },
+        {
+          "paletteId": "green",
+          "name": "Зелёный",
+          "color": "#FF6BFF75",
+          "binAsset": "neo_dials/bitax/green/face.bin",
+          "previewAsset": "neo_dials/bitax/green/preview.png",
+          "sizeBytes": 546932,
+          "sha256": "04707380cce16170a835d25166c2b495cbd5cc3a82181216442a386b50221a12"
+        }
+      ]
+    },
+    {
+      "id": "pipboy3000",
+      "name": "Dial Lab 3000",
+      "defaultPaletteId": "phosphor",
+      "displayFields": [
+        "time",
+        "heartRate",
+        "calories",
+        "distance",
+        "battery",
+        "steps"
+      ],
+      "motion": "static",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Фосфор",
+          "color": "#FF32FF9A",
+          "binAsset": "neo_dials/pipboy3000/phosphor/face.bin",
+          "previewAsset": "neo_dials/pipboy3000/phosphor/preview.png",
+          "sizeBytes": 509644,
+          "sha256": "8fe6302fd06033f2504c8b532641176be62b361dc136d6c7275603d60e6045db"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "color": "#FFFFB02E",
+          "binAsset": "neo_dials/pipboy3000/amber/face.bin",
+          "previewAsset": "neo_dials/pipboy3000/amber/preview.png",
+          "sizeBytes": 505612,
+          "sha256": "6725a7b534d433b98481909ca31bc999ca546fceb3cf996029d1b163c9992c40"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Голубой",
+          "color": "#FF46E8FF",
+          "binAsset": "neo_dials/pipboy3000/cyan/face.bin",
+          "previewAsset": "neo_dials/pipboy3000/cyan/preview.png",
+          "sizeBytes": 505748,
+          "sha256": "58c059ecbe5f77e5edf5762aa784a06e6477b17582fb145575808dd79dba458e"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "color": "#FFF2F5ED",
+          "binAsset": "neo_dials/pipboy3000/white/face.bin",
+          "previewAsset": "neo_dials/pipboy3000/white/preview.png",
+          "sizeBytes": 505608,
+          "sha256": "424498beef1ccbb151288f6ae94d6c1ee53d390c17be41e78df6436d71be7cbf"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "color": "#FFFF4C47",
+          "binAsset": "neo_dials/pipboy3000/red/face.bin",
+          "previewAsset": "neo_dials/pipboy3000/red/preview.png",
+          "sizeBytes": 505372,
+          "sha256": "69da5cc04dd87fc0bed22c4a8e3a95f9d3ed4b97952b399a058f2bb3825493f9"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "color": "#FFD97BFF",
+          "binAsset": "neo_dials/pipboy3000/violet/face.bin",
+          "previewAsset": "neo_dials/pipboy3000/violet/preview.png",
+          "sizeBytes": 505360,
+          "sha256": "7cebd7f850720da94338a638c70123e9296e06b7418ef04a32d8516666f5602c"
+        }
+      ]
+    },
+    {
+      "id": "base3000",
+      "name": "Чистая основа 3000",
+      "defaultPaletteId": "phosphor",
+      "displayFields": [
+        "time",
+        "steps",
+        "heartRate",
+        "distance"
+      ],
+      "motion": "static",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Фосфор",
+          "color": "#FFFFFFFF",
+          "binAsset": "neo_dials/base3000/phosphor/face.bin",
+          "previewAsset": "neo_dials/base3000/phosphor/preview.png",
+          "sizeBytes": 423836,
+          "sha256": "8a58e1a3d32aaba6a1cb87ab63b4fb6f9f528f1b95255eb560567c353ebd1897"
+        }
+      ]
+    },
+    {
+      "id": "dial3000walk",
+      "name": "Шагающий человечек · прежняя версия",
+      "defaultPaletteId": "phosphor",
+      "displayFields": [
+        "time",
+        "heartRate",
+        "calories",
+        "distance",
+        "battery",
+        "steps"
+      ],
+      "motion": "frameCycle",
+      "variants": [
+        {
+          "paletteId": "phosphor",
+          "name": "Фосфор",
+          "color": "#FF32FF9A",
+          "binAsset": "neo_dials/dial3000walk/phosphor/face.bin",
+          "previewAsset": "neo_dials/dial3000walk/phosphor/preview.png",
+          "sizeBytes": 582272,
+          "sha256": "3fa0d6aeedfa3ae3aa18f364543ee5bcdd480170c45b99c0885a548f73cff0d9"
+        },
+        {
+          "paletteId": "amber",
+          "name": "Янтарный",
+          "color": "#FFFFB02E",
+          "binAsset": "neo_dials/dial3000walk/amber/face.bin",
+          "previewAsset": "neo_dials/dial3000walk/amber/preview.png",
+          "sizeBytes": 565948,
+          "sha256": "f0d8797942776a965da5000693159f0f59ee5308ab0456abc897bc396b4bc0d4"
+        },
+        {
+          "paletteId": "cyan",
+          "name": "Голубой",
+          "color": "#FF46E8FF",
+          "binAsset": "neo_dials/dial3000walk/cyan/face.bin",
+          "previewAsset": "neo_dials/dial3000walk/cyan/preview.png",
+          "sizeBytes": 580064,
+          "sha256": "44d25b16a9f54efaeed60feaec508a2ede8a1a549f07b868b42cc5c009d588f7"
+        },
+        {
+          "paletteId": "white",
+          "name": "Белый",
+          "color": "#FFF2F5ED",
+          "binAsset": "neo_dials/dial3000walk/white/face.bin",
+          "previewAsset": "neo_dials/dial3000walk/white/preview.png",
+          "sizeBytes": 574744,
+          "sha256": "fc9eb9cfcd25177fca5e1e47a50e1ab8dad6e6d4cb7c5502b78f617c730b2851"
+        },
+        {
+          "paletteId": "red",
+          "name": "Красный",
+          "color": "#FFFF4C47",
+          "binAsset": "neo_dials/dial3000walk/red/face.bin",
+          "previewAsset": "neo_dials/dial3000walk/red/preview.png",
+          "sizeBytes": 560064,
+          "sha256": "593c9ca337f1632cc1da6e1ff350c8d064de3c5ad9f8c8733572edfa1f2abe35"
+        },
+        {
+          "paletteId": "violet",
+          "name": "Фиолетовый",
+          "color": "#FFD97BFF",
+          "binAsset": "neo_dials/dial3000walk/violet/face.bin",
+          "previewAsset": "neo_dials/dial3000walk/violet/preview.png",
+          "sizeBytes": 559164,
+          "sha256": "426cb3228374630f9f83c4113abdb60a0b8990fc50255b7434f4608d905f45a9"
+        }
+      ]
+    },
+    {
+      "id": "theme-01",
+      "name": "01 · Deep Sea Black",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "calories",
+        "distance",
+        "battery",
+        "heartRate"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-01/face.bin",
+          "previewAsset": "neo_dials/theme-01/preview.png",
+          "sizeBytes": 322980,
+          "sha256": "b4694ba10474fac51c6948b2f9dc620277c2222ce0f1216528fe35d0567978bf"
+        }
+      ]
+    },
+    {
+      "id": "theme-02",
+      "name": "02 · Digital Technology",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "heartRate",
+        "steps",
+        "calories",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF4CE2D",
+          "binAsset": "neo_dials/theme-02/face.bin",
+          "previewAsset": "neo_dials/theme-02/preview.png",
+          "sizeBytes": 256828,
+          "sha256": "20dc07593d7828eb7329ee1056e7cce2edd914892cd8997fcc26fe50cdbaf106"
+        }
+      ]
+    },
+    {
+      "id": "theme-03",
+      "name": "03 · ASM-GRMN-07",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "battery",
+        "heartRate"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-03/face.bin",
+          "previewAsset": "neo_dials/theme-03/preview.png",
+          "sizeBytes": 447788,
+          "sha256": "db16e7ebad95e911cc16e25aded732b2a843006c4a0e26bc836eb624f84548a8"
+        }
+      ]
+    },
+    {
+      "id": "theme-04",
+      "name": "04 · HW3KMD286",
+      "displayFields": [
+        "time",
+        "steps",
+        "heartRate",
+        "weekday",
+        "date"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-04/face.bin",
+          "previewAsset": "neo_dials/theme-04/preview.png",
+          "sizeBytes": 485016,
+          "sha256": "0f64cf6c2f0e07309a613101b8e56c111bd030b29a933cb76081ecedd8540723"
+        }
+      ]
+    },
+    {
+      "id": "theme-05",
+      "name": "05 · 3DIGITAL MAX",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "battery",
+        "steps",
+        "heartRate"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-05/face.bin",
+          "previewAsset": "neo_dials/theme-05/preview.png",
+          "sizeBytes": 685172,
+          "sha256": "8ac85eccb5da6cd31d94788cec030eae1ff02fb31c0e4daf8413f410c6e0d7b6"
+        }
+      ]
+    },
+    {
+      "id": "theme-06",
+      "name": "06 · CTM45453 RUS",
+      "displayFields": [
+        "time",
+        "calories",
+        "steps",
+        "date",
+        "distance",
+        "heartRate"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFD1BD75",
+          "binAsset": "neo_dials/theme-06/face.bin",
+          "previewAsset": "neo_dials/theme-06/preview.png",
+          "sizeBytes": 554364,
+          "sha256": "c13ee6f7bcbb73bd3eb77ddb627276b18a04cd89ca7c1a7de758bac8c128f382"
+        }
+      ]
+    },
+    {
+      "id": "theme-07",
+      "name": "07 · Tactical Panel",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "heartRate",
+        "steps",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-07/face.bin",
+          "previewAsset": "neo_dials/theme-07/preview.png",
+          "sizeBytes": 211580,
+          "sha256": "9182a343c6ede7bc56e7ebd0a16d10e1a9aec4cca406c6029fcd4c8f3e74f0fa"
+        }
+      ]
+    },
+    {
+      "id": "theme-08",
+      "name": "08 · Clock Vorsin844",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF3F070",
+          "binAsset": "neo_dials/theme-08/face.bin",
+          "previewAsset": "neo_dials/theme-08/preview.png",
+          "sizeBytes": 207500,
+          "sha256": "a19c68ba89c6bdcc3fd428a09d8896b3356b17cfa5292c1daedd7fa9e2f6aebd"
+        }
+      ]
+    },
+    {
+      "id": "theme-09",
+      "name": "09 · WatchPlus",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "battery",
+        "steps"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-09/face.bin",
+          "previewAsset": "neo_dials/theme-09/preview.png",
+          "sizeBytes": 445240,
+          "sha256": "ba8f3b25b73c90a6b700e7fb8cee83e4446ef573fabed457e05fff1b869f2fd7"
+        }
+      ]
+    },
+    {
+      "id": "theme-10",
+      "name": "10 · MIN VM",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-10/face.bin",
+          "previewAsset": "neo_dials/theme-10/preview.png",
+          "sizeBytes": 546988,
+          "sha256": "c57ef873094d08e2d1445a4ba56df044837e66e8e9f23cc55daafca1b925d261"
+        }
+      ]
+    },
+    {
+      "id": "theme-11",
+      "name": "11 · VWatch",
+      "displayFields": [
+        "time",
+        "heartRate",
+        "steps",
+        "battery",
+        "date",
+        "weekday"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-11/face.bin",
+          "previewAsset": "neo_dials/theme-11/preview.png",
+          "sizeBytes": 657608,
+          "sha256": "f7a5c8a5a13d013caa85c22c06682b69ae60f759f4de45a52a80f5f16dedada8"
+        }
+      ]
+    },
+    {
+      "id": "theme-12",
+      "name": "12 · Breitling",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-12/face.bin",
+          "previewAsset": "neo_dials/theme-12/preview.png",
+          "sizeBytes": 520164,
+          "sha256": "e3cbc5ae5aabcc6341b134e4558b32e9acbf4f1cf4cef134373b63025cb7a326"
+        }
+      ]
+    },
+    {
+      "id": "theme-13",
+      "name": "13 · green_dg",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "steps",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-13/face.bin",
+          "previewAsset": "neo_dials/theme-13/preview.png",
+          "sizeBytes": 645928,
+          "sha256": "12e3bc432bafb2371aab776314354cfc4f50efe00a5099266ec5bbf8287881e7"
+        }
+      ]
+    },
+    {
+      "id": "theme-14",
+      "name": "14 · Swatch Dark",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFBDFC20",
+          "binAsset": "neo_dials/theme-14/face.bin",
+          "previewAsset": "neo_dials/theme-14/preview.png",
+          "sizeBytes": 566344,
+          "sha256": "2be6ad00faa24603840bf4e28cb6e0c00d9b0720399ce8586a10544a0a5abbd7"
+        }
+      ]
+    },
+    {
+      "id": "theme-15",
+      "name": "15 · HuaweiDP",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-15/face.bin",
+          "previewAsset": "neo_dials/theme-15/preview.png",
+          "sizeBytes": 378968,
+          "sha256": "03de508b5b5946404d954b4af574c88d19a85cb685a8d844aa1823aa178d2d96"
+        }
+      ]
+    }
+  ]
+}

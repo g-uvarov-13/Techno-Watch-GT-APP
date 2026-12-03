@@ -1,0 +1,5 @@
+# Preserve exact bytes used by Android and by the package integrity checks.
+android/**/src/main/assets/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+source-assets/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+*.apk -text
+android/gradlew text eol=lf

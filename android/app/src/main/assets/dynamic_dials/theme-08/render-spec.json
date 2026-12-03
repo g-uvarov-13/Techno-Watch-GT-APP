@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 466,
+    "height": 466,
+    "shape": "circle"
+  },
+  "style": "native-dial",
+  "layers": [
+    {
+      "type": "image",
+      "asset": "dynamic_dials/theme-08/preview.png"
+    },
+    {
+      "type": "data",
+      "field": "time",
+      "role": "primary"
+    },
+    {
+      "type": "data",
+      "field": "weekday",
+      "role": "primary"
+    },
+    {
+      "type": "data",
+      "field": "date",
+      "role": "primary"
+    }
+  ]
+}

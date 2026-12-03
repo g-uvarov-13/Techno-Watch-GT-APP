@@ -1160,6 +1160,433 @@
         }
       ],
       "physicalInstallAllowed": false
+    },
+    {
+      "id": "theme-01",
+      "name": "01 · Deep Sea Black",
+      "previewAsset": "dynamic_dials/theme-01/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-01/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "calories",
+        "distance",
+        "battery",
+        "heartRate"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-02",
+      "name": "02 · Digital Technology",
+      "previewAsset": "dynamic_dials/theme-02/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-02/render-spec.json",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "heartRate",
+        "steps",
+        "calories",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF4CE2D",
+            "secondary": "#FFF4CE2D",
+            "accent": "#FFF4CE2D",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-03",
+      "name": "03 · ASM-GRMN-07",
+      "previewAsset": "dynamic_dials/theme-03/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-03/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "battery",
+        "heartRate"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-04",
+      "name": "04 · HW3KMD286",
+      "previewAsset": "dynamic_dials/theme-04/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-04/render-spec.json",
+      "displayFields": [
+        "time",
+        "steps",
+        "heartRate",
+        "weekday",
+        "date"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-05",
+      "name": "05 · 3DIGITAL MAX",
+      "previewAsset": "dynamic_dials/theme-05/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-05/render-spec.json",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "battery",
+        "steps",
+        "heartRate"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-06",
+      "name": "06 · CTM45453 RUS",
+      "previewAsset": "dynamic_dials/theme-06/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-06/render-spec.json",
+      "displayFields": [
+        "time",
+        "calories",
+        "steps",
+        "date",
+        "distance",
+        "heartRate"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFD1BD75",
+            "secondary": "#FFD1BD75",
+            "accent": "#FFD1BD75",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-07",
+      "name": "07 · Tactical Panel",
+      "previewAsset": "dynamic_dials/theme-07/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-07/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "heartRate",
+        "steps",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-08",
+      "name": "08 · Clock Vorsin844",
+      "previewAsset": "dynamic_dials/theme-08/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-08/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF3F070",
+            "secondary": "#FFF3F070",
+            "accent": "#FFF3F070",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-09",
+      "name": "09 · WatchPlus",
+      "previewAsset": "dynamic_dials/theme-09/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-09/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "battery",
+        "steps"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-10",
+      "name": "10 · MIN VM",
+      "previewAsset": "dynamic_dials/theme-10/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-10/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-11",
+      "name": "11 · VWatch",
+      "previewAsset": "dynamic_dials/theme-11/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-11/render-spec.json",
+      "displayFields": [
+        "time",
+        "heartRate",
+        "steps",
+        "battery",
+        "date",
+        "weekday"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-12",
+      "name": "12 · Breitling",
+      "previewAsset": "dynamic_dials/theme-12/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-12/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-13",
+      "name": "13 · green_dg",
+      "previewAsset": "dynamic_dials/theme-13/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-13/render-spec.json",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "steps",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-14",
+      "name": "14 · Swatch Dark",
+      "previewAsset": "dynamic_dials/theme-14/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-14/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFBDFC20",
+            "secondary": "#FFBDFC20",
+            "accent": "#FFBDFC20",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-15",
+      "name": "15 · HuaweiDP",
+      "previewAsset": "dynamic_dials/theme-15/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-15/render-spec.json",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-03",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
     }
   ]
 }

@@ -8,8 +8,22 @@ final class AppPreferences {
     String currentDial(){return p.getString("current_dial","");} void currentDial(String id){p.edit().putString("current_dial",id==null?"":id).apply();}
     String palette(String faceId){return faceId==null?"":p.getString("watchface.palette."+faceId,"");}
     void palette(String faceId,String color){if(faceId!=null&&!faceId.isEmpty()&&color!=null)p.edit().putString("watchface.palette."+faceId,color).apply();}
-    boolean notificationForwardingEnabled(){return p.getBoolean("notification.forwarding.enabled",false);}
-    void notificationForwardingEnabled(boolean enabled){p.edit().putBoolean("notification.forwarding.enabled",enabled).apply();}
+    String neoReceipt(String address){return p.getString("neo.receipt."+address,"");}
+    boolean saveNeoReceipt(String address,app.chasovoy.neodiag.NeoOrdinaryDialPackage face){
+        return p.edit().putString("neo.receipt."+address,face.id+"/"+face.paletteId+"/"+face.sha256).commit();
+    }
+    boolean clearNeoReceipt(String address){return p.edit().remove("neo.receipt."+address).commit();}
+    java.util.Set<String> neoSavedFaces(){
+        return new java.util.HashSet<>(p.getStringSet("neo.saved-faces",java.util.Collections.emptySet()));
+    }
+    void setNeoFaceSaved(String key,boolean saved){
+        java.util.Set<String> faces=neoSavedFaces();
+        if(saved)faces.add(key);else faces.remove(key);
+        p.edit().putStringSet("neo.saved-faces",faces).apply();
+    }
+    private String notificationEnabledKey(){return activeFamily()==WatchDiscovery.Family.NEO?"notification.neo.forwarding.enabled":"notification.forwarding.enabled";}
+    boolean notificationForwardingEnabled(){return p.getBoolean(notificationEnabledKey(),false);}
+    void notificationForwardingEnabled(boolean enabled){p.edit().putBoolean(notificationEnabledKey(),enabled).apply();}
     java.util.Set<String> notificationPackages(){return new java.util.HashSet<>(p.getStringSet("notification.forwarding.packages",java.util.Collections.emptySet()));}
     void notificationPackages(java.util.Set<String> packages){p.edit().putStringSet("notification.forwarding.packages",new java.util.HashSet<>(packages)).apply();}
     String profileName(){return p.getString("profile.name","");}
@@ -30,10 +44,27 @@ final class AppPreferences {
     void recentSport(String id){java.util.LinkedHashSet<String> ids=new java.util.LinkedHashSet<>();ids.add(id);for(String old:recentSports().split(","))if(!old.isEmpty())ids.add(old);StringBuilder out=new StringBuilder();int count=0;for(String item:ids){if(count++==8)break;if(out.length()>0)out.append(',');out.append(item);}p.edit().putString("workout.recent",out.toString()).apply();}
     String evidenceDevice(){return p.getString("health.device","");}
     void evidenceDevice(String device){p.edit().putString("health.device",device==null?"":device).apply();}
-    String savedDevice(){return p.getString("device.identity","");}
-    void savedDevice(String device){p.edit().putString("device.identity",device==null?"":device).apply();}
-    String savedDeviceName(){return p.getString("device.name","");}
-    void savedDeviceName(String name){p.edit().putString("device.name",ExpansionModels.text(name,120)).apply();}
+    WatchDiscovery.Family activeFamily(){return "NEO".equals(p.getString("device.active-family","GT"))?WatchDiscovery.Family.NEO:WatchDiscovery.Family.GT;}
+    boolean selectDevice(WatchDiscovery.Family family,String address,String name){
+        String identityKey=family==WatchDiscovery.Family.NEO?"device.neo.identity":"device.identity";
+        String nameKey=family==WatchDiscovery.Family.NEO?"device.neo.name":"device.name";
+        String priorFamily=p.getString("device.active-family",null);
+        String priorIdentity=p.getString(identityKey,null);
+        String priorName=p.getString(nameKey,null);
+        boolean saved=p.edit().putString("device.active-family",family.name())
+            .putString(identityKey,address==null?"":address)
+            .putString(nameKey,ExpansionModels.text(name,120)).commit();
+        if(!saved){
+            // SharedPreferences updates the in-memory values even if the disk write fails.
+            p.edit().putString("device.active-family",priorFamily)
+                .putString(identityKey,priorIdentity).putString(nameKey,priorName).apply();
+        }
+        return saved;
+    }
+    String savedDevice(){return p.getString(activeFamily()==WatchDiscovery.Family.NEO?"device.neo.identity":"device.identity","");}
+    void savedDevice(String device){p.edit().putString(activeFamily()==WatchDiscovery.Family.NEO?"device.neo.identity":"device.identity",device==null?"":device).apply();}
+    String savedDeviceName(){return p.getString(activeFamily()==WatchDiscovery.Family.NEO?"device.neo.name":"device.name","");}
+    void savedDeviceName(String name){p.edit().putString(activeFamily()==WatchDiscovery.Family.NEO?"device.neo.name":"device.name",ExpansionModels.text(name,120)).apply();}
     long lastSourceAt(String source){return p.getLong("source.last."+source,0);}
     void lastSourceAt(String source,long millis){p.edit().putLong("source.last."+source,millis).apply();}
     String retention(){return p.getString("privacy.retention","KEEP");}

@@ -42,7 +42,7 @@ final class DialEditorController implements DialEditorView.Listener {
     private volatile boolean destroyed;
     private DialProject project;
     private String selectedId,pendingUri="";
-    private boolean cropMode,busy;
+    private boolean cropMode,busy,neoMode;
     private float panX,panY;
     private Bitmap source,background;
     private Dialog dialog;
@@ -52,7 +52,7 @@ final class DialEditorController implements DialEditorView.Listener {
     private Button cropToggle,saveButton;
     private final Button[] tabs=new Button[3];
     private int activePanel=1;
-    private boolean fieldHelpExpanded;
+    private boolean fieldHelpExpanded,layersExpanded=true;
     private SeekBar zoom;
     private UiKit ui;
 
@@ -88,6 +88,8 @@ final class DialEditorController implements DialEditorView.Listener {
     void create(String theme) {
         if(project!=null){resume(theme);return;}
         ui=new UiKit(activity,theme);project=DialProject.blank();selectedId=null;activePanel=0;cropMode=true;pendingUri="";
+        neoMode=new AppPreferences(activity).activeFamily()==WatchDiscovery.Family.NEO;
+        if(neoMode)joinTime();
         checkpoint();show();
     }
     void edit(DialProjectRepository.Revision revision,String theme) {
@@ -105,6 +107,7 @@ final class DialEditorController implements DialEditorView.Listener {
     }
     private void show() {
         if(dialog!=null&&dialog.isShowing())return;
+        neoMode=new AppPreferences(activity).activeFamily()==WatchDiscovery.Family.NEO;
         form=new LinearLayout(activity);form.setOrientation(LinearLayout.VERTICAL);form.setBackgroundColor(ui.surface);
         form.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));form.setFitsSystemWindows(false);
         LinearLayout header=new LinearLayout(activity);header.setGravity(Gravity.CENTER_VERTICAL);
@@ -124,15 +127,16 @@ final class DialEditorController implements DialEditorView.Listener {
                 if(!busy){project=project.with(s.toString(),project.background,project.elements);checkpoint();}}
             public void afterTextChanged(Editable e){}
         });
-        canvas=new DialEditorView(activity);canvas.listener(this);form.addView(canvas,new LinearLayout.LayoutParams(-1,0,.48f));
+        canvas=new DialEditorView(activity);canvas.listener(this);canvas.neoMode(neoMode);form.addView(canvas,new LinearLayout.LayoutParams(-1,0,.48f));
         TextView caption=label(tx("Предпросмотр с примерными значениями"));caption.setGravity(Gravity.CENTER);form.addView(caption);
-        feedback=label("");feedback.setMaxLines(2);feedback.setEllipsize(android.text.TextUtils.TruncateAt.END);form.addView(feedback);
-        LinearLayout tabBar=new LinearLayout(activity);String[] tabNames={tx("Фон"),tx("Показатели"),tx("Просмотр")};
+        feedback=label("");feedback.setMaxLines(neoMode?4:2);feedback.setEllipsize(android.text.TextUtils.TruncateAt.END);form.addView(feedback);
+        LinearLayout tabBar=new LinearLayout(activity);String[] tabNames={tx("Фон"),tx("Слои"),tx("Просмотр")};
         for(int i=0;i<3;i++){final int panel=i;tabs[i]=button(tabNames[i]);tabs[i].setOnClickListener(v->switchPanel(panel));tabBar.addView(tabs[i],ui.weighted(1));}
         form.addView(tabBar,ui.fillWrap(0,6));
         LinearLayout panels=new LinearLayout(activity);panels.setOrientation(LinearLayout.VERTICAL);
         backgroundControls=new LinearLayout(activity);backgroundControls.setOrientation(LinearLayout.VERTICAL);panels.addView(backgroundControls);
-        Button choose=button(tx("Заменить фотографию"));choose.setOnClickListener(v->choosePhoto());backgroundControls.addView(choose);
+        if(neoMode)backgroundControls.addView(label(tx("Фотография необязательна. Без неё фон будет чёрным.")));
+        Button choose=button(tx(project.background==null?"Добавить фотографию":"Заменить фотографию"));choose.setOnClickListener(v->choosePhoto());backgroundControls.addView(choose);
         Button template=button(tx("Затмение · готовая композиция"));template.setOnClickListener(v->{if(busy)return;
             if(project.background==null&&project.elements.isEmpty())prepareEclipse();
             else ui.dialogBuilder().setTitle(tx("Применить «Затмение»?")).setMessage(tx("Фон и расположение показателей в текущем черновике будут заменены готовой композицией."))
@@ -172,7 +176,10 @@ final class DialEditorController implements DialEditorView.Listener {
                 DialImageNormalizer.Result image=new DialImageNormalizer.Result(png,1254,1254);repository.storeSource(image);decoded=repository.loadSource(image.background);
                 int[][] positions={{135,59},{235,59},{162,101},{225,101},{294,119},{328,120},{108,326},{246,326},{326,326},{145,384},{245,384}};
                 List<DialProject.Element> nodes=new ArrayList<>();for(int i=0;i<positions.length;i++){DialRuntimeProfile.Field f=DialRuntimeProfile.FIELDS.get(i);
-                    nodes.add(new DialProject.Element(f.id,positions[i][0],positions[i][1],f.width,f.height,Color.WHITE));}
+                    if(neoMode&&!neoSupported(f.id))continue;
+                    DialProject.Element node=new DialProject.Element(f.id,positions[i][0],positions[i][1],f.width,f.height,Color.WHITE);
+                    if(neoMode&&"KCAL".equals(f.id))node=node.sized(19);
+                    nodes.add(node);}
                 DialProject composition=project.with(project.name,image.background,nodes);composition.validate(false);Bitmap loaded=decoded;decoded=null;
                 main.post(()->{if(destroyed){loaded.recycle();return;}recycleImages();source=loaded;project=composition;pendingUri="";selectedId=null;activePanel=2;cropMode=false;
                     setBusy(false);checkpoint();renderBackground();refresh();});
@@ -227,7 +234,8 @@ final class DialEditorController implements DialEditorView.Listener {
     }
     private void addField() {
         if(busy)return;List<DialRuntimeProfile.Field> available=new ArrayList<>();
-        for(DialRuntimeProfile.Field field:DialRuntimeProfile.FIELDS)if(element(field.id)==null)available.add(field);
+        for(DialRuntimeProfile.Field field:DialRuntimeProfile.FIELDS)
+            if(element(field.id)==null&&(!neoMode||neoSupported(field.id)))available.add(field);
         boolean offerTime=!DialEditorGeometry.joinedTime(project);
         if(available.isEmpty()&&!offerTime){message(tx("Все показатели уже добавлены"));return;}
         String[] names=new String[available.size()+(offerTime?1:0)];
@@ -236,27 +244,43 @@ final class DialEditorController implements DialEditorView.Listener {
         ui.dialogBuilder().setTitle(tx("Добавить показатель")).setItems(names,(d,index)->{
             if(offerTime&&index==0){joinTime();return;}
             DialRuntimeProfile.Field f=available.get(index-(offerTime?1:0));List<DialProject.Element> nodes=new ArrayList<>(project.elements);
-            nodes.add(new DialProject.Element(f.id,f.x,f.y,f.width,f.height,Color.WHITE));
+            DialProject.Element node=new DialProject.Element(f.id,f.x,f.y,f.width,f.height,Color.WHITE);
+            if(neoMode){
+                DialProject.Element mate=element(pairedField(f.id));
+                node=node.sized(mate==null?defaultNeoSize(f.id):mate.fontPixels);
+                if(mate!=null)node=node.color(mate.argb);
+                if(!DialEditorGeometry.valid(node))node=node.at((466-node.width)/2,(466-node.height)/2);
+            }
+            nodes.add(node);
             selectedId=f.id;cropMode=false;activePanel=1;project=project.with(project.name,project.background,nodes);checkpoint();refresh();
         }).show();
     }
     private void joinTime(){
-        DialProject.Element hour=element("HOUR");int x=hour==null?174:hour.x,y=hour==null?163:hour.y;
+        DialProject.Element hour=element("HOUR"),minute=element("MIN");int x=hour==null?174:hour.x,y=hour==null?163:hour.y;
         int color=hour==null?Color.WHITE:hour.argb;
-        DialProject.Element box=new DialProject.Element("HOUR",x,y,118,47,color);
-        if(!DialEditorGeometry.valid(box)){x=174;y=163;}
+        int font=hour==null?(neoMode?48:30):hour.fontPixels;
+        DialProject.Element nextHour=new DialProject.Element("HOUR",x,y,55,47,color).sized(font);
+        int width=nextHour.width*2+DialEditorGeometry.TIME_GAP;
+        DialProject.Element box=new DialProject.Element("HOUR",x,y,width,nextHour.height,color,font);
+        if(!DialEditorGeometry.valid(box)){x=(466-width)/2;y=neoMode?(466-nextHour.height)/2:163;}
         List<DialProject.Element> nodes=new ArrayList<>(project.elements);
         nodes.removeIf(e->DialEditorGeometry.timeNode(e.id));
-        nodes.add(new DialProject.Element("HOUR",x,y,55,47,color));
-        nodes.add(new DialProject.Element("MIN",x+63,y,55,47,color));
-        project=project.with(project.name,project.background,nodes);selectedId="HOUR";activePanel=1;cropMode=false;checkpoint();refresh();
+        nodes.add(nextHour.at(x,y).withCaption(hour==null?"":hour.caption,hour==null?12:hour.captionPixels));
+        nodes.add(new DialProject.Element("MIN",x+nextHour.width+DialEditorGeometry.TIME_GAP,y,55,47,color)
+            .sized(font).withCaption(minute==null?"":minute.caption,minute==null?12:minute.captionPixels));
+        project=project.with(project.name,project.background,nodes).withTimeColon(true);selectedId="HOUR";activePanel=1;cropMode=false;checkpoint();refresh();
     }
     private void splitTime(){
         DialProject.Element minute=element("MIN"),hour=element("HOUR");
         DialProject.Element separate=minute.at(minute.x+12,minute.y);
         if(!DialEditorGeometry.valid(separate))separate=minute.at(hour.x,hour.y+hour.height+8);
         if(!DialEditorGeometry.valid(separate)){
-            replace(hour.at(313,163));separate=minute.at(313,276);
+            DialProject.Element nextHour=hour.at(neoMode?(466-hour.width)/2:313,neoMode?120:163);
+            separate=minute.at(neoMode?(466-minute.width)/2:313,neoMode?250:276);
+            if(!DialEditorGeometry.valid(nextHour)||!DialEditorGeometry.valid(separate)){
+                status(tx("Недостаточно места для разделения. Сначала уменьшите размер текста."));return;
+            }
+            replace(nextHour);
         }
         replace(separate);checkpoint();refresh();
     }
@@ -303,7 +327,7 @@ final class DialEditorController implements DialEditorView.Listener {
     private void refresh() {
         if(dialog==null||canvas==null)return;
         if("MIN".equals(selectedId)&&DialEditorGeometry.joinedTime(project))selectedId="HOUR";
-        saveButton.setEnabled(!busy&&source!=null&&project.background!=null&&!project.elements.isEmpty());
+        saveButton.setEnabled(canSave());
         backgroundControls.setVisibility(activePanel==0?View.VISIBLE:View.GONE);
         fieldList.setVisibility(activePanel==1?View.VISIBLE:View.GONE);
         selectionControls.setVisibility(activePanel==1?View.VISIBLE:View.GONE);
@@ -314,33 +338,70 @@ final class DialEditorController implements DialEditorView.Listener {
             zoom.setProgress(Math.max(0,Math.min(300,Math.round((Math.min(b.width,b.height)/(float)b.size-1)*100))));
             panX=b.x;panY=b.y;}
         fieldList.removeAllViews();
-        Button help=button(tx("Как перемещать показатели"));
-        help.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);help.setBackgroundColor(Color.TRANSPARENT);
-        ui.buttonText(help,ui.muted);help.setOnClickListener(v->{fieldHelpExpanded=!fieldHelpExpanded;refresh();});fieldList.addView(help);
-        if(fieldHelpExpanded)fieldList.addView(label(tx("Выберите показатель на циферблате или в списке. При перемещении рамки выравниваются по соседним краям и центрам. Секунды добавляются отдельно.")));
-        LinearLayout fieldRow=null;int index=0;
-        for(DialProject.Element node:project.elements){
-            if("MIN".equals(node.id)&&DialEditorGeometry.joinedTime(project))continue;
-            if(index%2==0){fieldRow=new LinearLayout(activity);fieldList.addView(fieldRow,ui.fillWrap(0,8));}
-            Button chip=button("HOUR".equals(node.id)&&DialEditorGeometry.joinedTime(project)?tx("Часы + минуты"):fieldLabel(DialRuntimeProfile.field(node.id)));styleField(chip,node.id,node.id.equals(selectedId));
-            LinearLayout.LayoutParams tile=ui.weighted(1);tile.height=ui.dp(56);
-            if(index%2==0)tile.rightMargin=ui.dp(4);else tile.leftMargin=ui.dp(4);
-            chip.setOnClickListener(v->select(node.id));fieldRow.addView(chip,tile);index++;
+        Button layerToggle=button(tx(layersExpanded?"Свернуть список слоёв":"Показать список слоёв"));
+        layerToggle.setOnClickListener(v->{layersExpanded=!layersExpanded;refresh();});
+        fieldList.addView(layerToggle,ui.fillWrap(0,4));
+        android.widget.CheckBox analog=new android.widget.CheckBox(ui.dialogContext());
+        analog.setText(tx("Аналоговые стрелки"));analog.setTextColor(ui.text);
+        analog.setMinHeight(ui.dp(48));analog.setChecked(project.analogClock);
+        analog.setEnabled(!busy);
+        analog.setOnCheckedChangeListener((view,checked)->{project=project.withAnalogClock(checked);checkpoint();refresh();});
+        fieldList.addView(analog);
+        if(project.analogClock){
+            Button appearance=button(tx("Цвета аналогового циферблата"));
+            appearance.setOnClickListener(v->chooseAnalogPart());
+            fieldList.addView(appearance,ui.fillWrap(0,8));
         }
-        if(index%2!=0)fieldRow.addView(new View(activity),ui.weighted(1));
+        if(layersExpanded){
+            Button help=button(tx("Как перемещать показатели"));
+            help.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);help.setBackgroundColor(Color.TRANSPARENT);
+            ui.buttonText(help,ui.muted);help.setOnClickListener(v->{fieldHelpExpanded=!fieldHelpExpanded;refresh();});fieldList.addView(help);
+            if(fieldHelpExpanded)fieldList.addView(label(tx("Выберите показатель на циферблате или в списке. При перемещении рамки выравниваются по соседним краям и центрам. Секунды добавляются отдельно.")));
+            LinearLayout fieldRow=null;int index=0;
+            for(DialProject.Element node:project.elements){
+                if("MIN".equals(node.id)&&DialEditorGeometry.joinedTime(project))continue;
+                if(index%2==0){
+                    fieldRow=new LinearLayout(activity);
+                    fieldRow.setBaselineAligned(false);
+                    fieldList.addView(fieldRow,ui.fillWrap(0,8));
+                }
+                Button chip=button("HOUR".equals(node.id)&&DialEditorGeometry.joinedTime(project)?tx("Часы + минуты"):fieldLabel(DialRuntimeProfile.field(node.id)));styleField(chip,node.id,node.id.equals(selectedId));
+                LinearLayout.LayoutParams tile=ui.weighted(1);tile.height=ui.dp(56);
+                if(index%2==0)tile.rightMargin=ui.dp(4);else tile.leftMargin=ui.dp(4);
+                chip.setOnClickListener(v->select(node.id));fieldRow.addView(chip,tile);index++;
+            }
+            if(index%2!=0)fieldRow.addView(new View(activity),ui.weighted(1));
+        }
         Button add=button(tx("＋ Добавить показатель"));add.setOnClickListener(v->addField());fieldList.addView(add);
         selectionControls.removeAllViews();DialProject.Element selected=element(selectedId);
         if(selected!=null){
             DialRuntimeProfile.Field f=DialRuntimeProfile.field(selected.id);
             boolean joined=DialEditorGeometry.timeNode(selected.id)&&DialEditorGeometry.joinedTime(project);
-            selectionControls.addView(ui.heading(joined?tx("Часы + минуты"):fieldLabel(f)));
-            if(joined){Button split=button(tx("Разделить часы и минуты"));split.setOnClickListener(v->splitTime());selectionControls.addView(split);}
-            else if(DialEditorGeometry.timeNode(selected.id)){Button join=button(tx("Объединить часы и минуты"));join.setOnClickListener(v->joinTime());selectionControls.addView(join);}
-            Button position=button(tx("Положение: X ")+selected.x+" · Y "+selected.y+"");position.setOnClickListener(v->choosePosition(selected.id));selectionControls.addView(position);
-            Button color=button(tx("Цвет: ")+String.format(java.util.Locale.US,"#%06X",selected.argb&0xffffff));
-            color.setOnClickListener(v->chooseColor(selected.id));selectionControls.addView(color);
+            selectionControls.addView(ui.heading(tx("Свойства слоя")));
+            selectionControls.addView(label(joined?tx("Часы + минуты"):fieldLabel(f)));
+            if(joined){
+                android.widget.CheckBox colon=new android.widget.CheckBox(ui.dialogContext());
+                colon.setText(tx("Двоеточие между часами и минутами"));colon.setTextColor(ui.text);
+                colon.setMinHeight(ui.dp(48));colon.setChecked(project.timeColon);
+                colon.setOnCheckedChangeListener((view,checked)->{project=project.withTimeColon(checked);checkpoint();refreshCanvas();});
+                selectionControls.addView(colon,ui.fillWrap(0,8));
+            }
+            if(joined){Button split=button(tx("Разделить часы и минуты"));split.setOnClickListener(v->splitTime());selectionControls.addView(split,ui.fillWrap(0,8));}
+            else if(DialEditorGeometry.timeNode(selected.id)){Button join=button(tx("Объединить часы и минуты"));join.setOnClickListener(v->joinTime());selectionControls.addView(join,ui.fillWrap(0,8));}
+            Button position=button(tx("Положение: X ")+selected.x+" · Y "+selected.y+"");position.setOnClickListener(v->choosePosition(selected.id));selectionControls.addView(position,ui.fillWrap(0,8));
+            Button color=button(tx("Цвет текста"));color.setCompoundDrawables(colorSwatch(selected.argb),null,null,null);color.setCompoundDrawablePadding(ui.dp(10));
+            color.setOnClickListener(v->chooseColor(selected.id));selectionControls.addView(color,ui.fillWrap(0,8));
+            Button caption=button(tx("Подпись к показателю"));caption.setOnClickListener(v->chooseCaption(selected));
+            selectionControls.addView(caption,ui.fillWrap(0,8));
+            if(!neoMode||neoSupported(selected.id)){
+                Button size=button(tx("Размер текста, px")+" · "+selected.fontPixels);
+                size.setOnClickListener(v->chooseSize(selected.id));selectionControls.addView(size,ui.fillWrap(0,8));
+                if(neoMode&&element(pairedField(selected.id))!=null)
+                    selectionControls.addView(label(tx("Цвет и размер связаны с показателем ")+fieldLabel(DialRuntimeProfile.field(pairedField(selected.id)))));
+            }
+            if(neoMode&&!neoSupported(selected.id))selectionControls.addView(label(tx("Этот показатель сохранится в проекте. Для подготовки Watch Neo удалите его.")));
             Button remove=button(tx("Убрать показатель"));remove.setOnClickListener(v->{List<DialProject.Element> nodes=new ArrayList<>(project.elements);
-                nodes.removeIf(e->e.id.equals(selected.id)||(joined&&DialEditorGeometry.timeNode(e.id)));project=project.with(project.name,project.background,nodes);selectedId=null;checkpoint();refresh();});selectionControls.addView(remove);
+                nodes.removeIf(e->e.id.equals(selected.id)||(joined&&DialEditorGeometry.timeNode(e.id)));project=project.with(project.name,project.background,nodes);selectedId=null;checkpoint();refresh();});selectionControls.addView(remove,ui.fillWrap(0,8));
         }else selectionControls.setVisibility(View.GONE);
         refreshCanvas();updateFeedback();
     }
@@ -359,41 +420,209 @@ final class DialEditorController implements DialEditorView.Listener {
             }catch(NumberFormatException e){x.setError(tx("Введите целые X и Y"));}
         });});position.show();
     }
+    private void chooseCaption(DialProject.Element selected){
+        LinearLayout fields=new LinearLayout(activity);fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));
+        fields.addView(label(tx("До 32 символов, например «шаги», «км» или «пульс». Пустое поле убирает подпись.")));
+        EditText input=new EditText(ui.dialogContext());input.setSingleLine(true);input.setText(selected.caption);
+        input.setContentDescription(tx("Подпись к показателю"));
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});fields.addView(input);
+        TextView sizeLabel=label(tx("Размер подписи, px")+" · "+selected.captionPixels);fields.addView(sizeLabel);
+        SeekBar captionSize=new SeekBar(activity);captionSize.setMax(28);captionSize.setProgress(selected.captionPixels-12);
+        captionSize.setContentDescription(tx("Размер подписи, px"));ui.progress(captionSize);
+        captionSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){sizeLabel.setText(tx("Размер подписи, px")+" · "+(progress+12));}
+        });fields.addView(captionSize,new LinearLayout.LayoutParams(-1,ui.dp(48)));
+        TextView error=label("");fields.addView(error);
+        AlertDialog captionDialog=ui.dialogBuilder().setTitle(tx("Подпись к показателю")).setView(ui.scrollForm(fields))
+            .setNegativeButton(tx("Отмена"),null).setPositiveButton(tx("Применить"),null).create();
+        captionDialog.setOnShowListener(d->{ui.dialog(captionDialog);captionDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            DialProject previous=project;
+            try{
+                replace(selected.withCaption(input.getText().toString().strip(),captionSize.getProgress()+12));
+                DialCaptionRenderer.validate(project);
+                checkpoint();refresh();captionDialog.dismiss();
+            }catch(java.io.IOException|IllegalArgumentException invalid){
+                project=previous;error.setText(tx(invalid.getMessage()));
+            }
+        });});captionDialog.show();
+    }
     private EditText coordinate(String label,int value){EditText e=new EditText(activity);e.setTextColor(ui.text);e.setHintTextColor(ui.muted);ui.input(e);e.setHint(label);e.setContentDescription(label+tx(" в пикселях циферблата"));
         e.setSingleLine(true);e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED);e.setText(Integer.toString(value));return e;}
     private void chooseColor(String id) {
-        EditText value=new EditText(activity);value.setSingleLine(true);value.setHint("#RRGGBB");
-        value.setTextColor(ui.text);value.setHintTextColor(ui.muted);ui.input(value);
-        value.setText(String.format(java.util.Locale.US,"#%06X",element(id).argb&0xffffff));
-        AlertDialog colors=ui.dialogBuilder().setTitle(tx("Непрозрачный цвет текста")).setView(value)
-            .setNegativeButton(tx("Отмена"),null).setPositiveButton(tx("Применить"),null).create();
-        colors.setOnShowListener(d->colors.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String hex=value.getText().toString().trim();
-            if(!hex.matches("#[0-9a-fA-F]{6}")){value.setError(tx("Введите #RRGGBB"));return;}
-            int color=Color.parseColor(hex);boolean joined=DialEditorGeometry.timeNode(id)&&DialEditorGeometry.joinedTime(project);
-            if(joined)replace(element("HOUR".equals(id)?"MIN":"HOUR").color(color));
-            replace(element(id).color(color));checkpoint();refresh();colors.dismiss();}));colors.show();ui.dialog(colors);
+        DialProject.Element selected=element(id);if(selected==null)return;
+        int[] palette={Color.WHITE,0xff32ff9a,0xffffb02e,0xff46e8ff,0xffff4c47,0xffd97bff,0xffff8fc4,0xff528cff,0xffb4ee52,Color.BLACK};
+        String[] names={"Белый","Зелёный","Янтарный","Циан","Красный","Фиолетовый","Розовый","Синий","Лайм","Чёрный"};
+        LinearLayout choices=new LinearLayout(activity);choices.setOrientation(LinearLayout.VERTICAL);
+        choices.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));
+        if(neoMode&&element(pairedField(id))!=null)
+            choices.addView(label(tx("Цвет также изменится у показателя ")+fieldLabel(DialRuntimeProfile.field(pairedField(id)))));
+        AlertDialog colors=ui.dialogBuilder().setTitle(tx("Цвет текста")).setView(ui.scrollForm(choices)).setNegativeButton(tx("Отмена"),null).create();
+        boolean included=false;
+        for(int i=0;i<palette.length;i++){
+            addColorChoice(choices,colors,id,palette[i],tx(names[i]),selected.argb==palette[i]);
+            included|=selected.argb==palette[i];
+        }
+        if(!included)addColorChoice(choices,colors,id,selected.argb,tx("Текущий цвет проекта"),true);
+        Button custom=button(tx("Свой цвет"));custom.setOnClickListener(v->{colors.dismiss();chooseCustomColor(id);});choices.addView(custom,ui.fillWrap(4,0));
+        colors.show();ui.dialog(colors);
+    }
+    private android.graphics.drawable.Drawable colorSwatch(int color){
+        android.graphics.drawable.GradientDrawable swatch=new android.graphics.drawable.GradientDrawable();
+        swatch.setShape(android.graphics.drawable.GradientDrawable.OVAL);swatch.setColor(color);swatch.setStroke(ui.dp(1),ui.muted);
+        swatch.setBounds(0,0,ui.dp(26),ui.dp(26));return swatch;
+    }
+    private void addColorChoice(LinearLayout parent,AlertDialog dialog,String id,int color,String name,boolean selected){
+        Button choice=button(name+(selected?tx(" · выбран"):""));
+        choice.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);choice.setCompoundDrawables(colorSwatch(color),null,null,null);
+        choice.setCompoundDrawablePadding(ui.dp(12));choice.setSelected(selected);choice.setContentDescription(name+(selected?tx(" · выбран"):""));
+        android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(ui.panel);
+        border.setCornerRadius(ui.dp(8));border.setStroke(ui.dp(selected?2:1),selected?ui.accent:ui.border);choice.setBackground(border);
+        LinearLayout.LayoutParams layout=ui.fillWrap(0,6);layout.height=ui.dp(48);parent.addView(choice,layout);
+        choice.setOnClickListener(v->{
+            applyColor(id,color);dialog.dismiss();
+        });
+    }
+    private void applyColor(String id,int color){
+        DialProject.Element current=element(id);if(current==null)return;
+        String mateId=pairedField(id);
+        if((neoMode||DialEditorGeometry.timeNode(id)&&DialEditorGeometry.joinedTime(project))&&element(mateId)!=null)replace(element(mateId).color(color));
+        replace(current.color(color));checkpoint();refresh();
+    }
+    private void chooseCustomColor(String id){
+        DialProject.Element selected=element(id);if(selected==null)return;
+        String linked=neoMode&&element(pairedField(id))!=null
+            ?tx("Цвет также изменится у показателя ")+fieldLabel(DialRuntimeProfile.field(pairedField(id))):null;
+        chooseRgb(selected.argb,linked,color->applyColor(id,color));
+    }
+    private void chooseAnalogPart(){
+        String[] names={tx("Часовая стрелка"),tx("Минутная стрелка"),tx("Секундная стрелка"),tx("Цифры 12, 3, 6, 9"),tx("Минутные деления")};
+        ui.dialogBuilder().setTitle(tx("Цвета аналогового циферблата"))
+            .setItems(names,(dialog,index)->{
+                DialAnalogStyle.Part part=DialAnalogStyle.Part.values()[index];
+                int color=project.analogStyle.color(part);
+                ui.dialogBuilder().setTitle(names[index]).setItems(
+                    new String[]{tx("Свой цвет"),tx(index<3?"Исходный цвет":"Скрыть")},(d,mode)->{
+                        if(mode==0)chooseRgb(color==0?Color.WHITE:color,null,value->applyAnalogColor(part,value));
+                        else applyAnalogColor(part,0);
+                    }).setNegativeButton(tx("Отмена"),null).show();
+            }).setNegativeButton(tx("Отмена"),null).show();
+    }
+    private void applyAnalogColor(DialAnalogStyle.Part part,int color){
+        project=project.withAnalogStyle(project.analogStyle.withColor(part,color));checkpoint();refresh();
+    }
+    private void chooseRgb(int initial,String linked,java.util.function.IntConsumer apply){
+        int[] channels={Color.red(initial),Color.green(initial),Color.blue(initial)};
+        String[] names={tx("Красный"),tx("Зелёный"),tx("Синий")};
+        LinearLayout form=new LinearLayout(activity);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));
+        TextView sample=ui.label(tx("Свой цвет"),16,ui.text);sample.setCompoundDrawablePadding(ui.dp(12));form.addView(sample);
+        Runnable repaint=()->sample.setCompoundDrawables(colorSwatch(Color.rgb(channels[0],channels[1],channels[2])),null,null,null);repaint.run();
+        if(linked!=null)form.addView(label(linked));
+        for(int i=0;i<channels.length;i++){
+            final int channel=i;TextView value=label(names[i]+" · "+channels[i]);form.addView(value);
+            SeekBar slider=new SeekBar(activity);slider.setMax(255);slider.setProgress(channels[i]);ui.progress(slider);slider.setContentDescription(names[i]);
+            slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}
+                public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){channels[channel]=progress;value.setText(names[channel]+" · "+progress);repaint.run();}
+            });
+            form.addView(slider,new LinearLayout.LayoutParams(-1,ui.dp(48)));
+        }
+        AlertDialog colors=ui.dialogBuilder().setTitle(tx("Свой цвет")).setView(ui.scrollForm(form)).setNegativeButton(tx("Отмена"),null)
+            .setPositiveButton(tx("Применить"),(d,w)->apply.accept(Color.rgb(channels[0],channels[1],channels[2]))).create();colors.show();ui.dialog(colors);
+    }
+    private static boolean neoSupported(String id){
+        return "HOUR".equals(id)||"MIN".equals(id)||"TIME_S".equals(id)||"STEPS".equals(id)
+            ||"KCAL".equals(id)||"HEART".equals(id)||"DISTAN".equals(id)
+            ||"TIME_M_D".equals(id)||"TIME_W".equals(id)||"BATTERY".equals(id);
+    }
+    private static String pairedField(String id){
+        if("HOUR".equals(id))return "MIN";if("MIN".equals(id))return "HOUR";
+        if("HEART".equals(id))return "KCAL";if("KCAL".equals(id))return "HEART";return null;
+    }
+    private static int defaultNeoSize(String id){return DialEditorGeometry.timeNode(id)?48:"TIME_S".equals(id)?24:26;}
+    private void chooseSize(String id){
+        DialProject.Element selected=element(id);if(selected==null)return;
+        LinearLayout form=new LinearLayout(activity);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));
+        TextView value=label("");form.addView(value);
+        SeekBar size=new SeekBar(activity);size.setMax(52);size.setProgress(selected.fontPixels-12);ui.progress(size);
+        size.setContentDescription(tx("Размер текста от 12 до 64 пикселей"));form.addView(size,new LinearLayout.LayoutParams(-1,ui.dp(48)));
+        value.setText(tx("Размер текста, px")+" · "+selected.fontPixels);
+        if(neoMode&&element(pairedField(id))!=null)form.addView(label(tx("Размер также изменится у показателя ")+fieldLabel(DialRuntimeProfile.field(pairedField(id)))));
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){value.setText(tx("Размер текста, px")+" · "+(progress+12));}
+        });
+        TextView error=label("");form.addView(error);
+        AlertDialog sizes=ui.dialogBuilder().setTitle(tx("Размер текста")).setView(form).setNegativeButton(tx("Отмена"),null).setPositiveButton(tx("Применить"),null).create();
+        sizes.setOnShowListener(d->{ui.dialog(sizes);sizes.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!resizeField(id,size.getProgress()+12)){error.setText(tx("Рамка выходит за круг. Уменьшите размер или переместите показатель ближе к центру."));return;}
+            checkpoint();refresh();sizes.dismiss();
+        });});sizes.show();
+    }
+    private boolean resizeField(String id,int font){
+        DialProject.Element selected=element(id);if(selected==null)return false;
+        boolean joined=DialEditorGeometry.timeNode(id)&&DialEditorGeometry.joinedTime(project);
+        List<DialProject.Element> nodes=new ArrayList<>(project.elements);
+        if(joined){
+            DialProject.Element old=DialEditorGeometry.bounds(project,id),hour=element("HOUR").sized(font),minute=element("MIN").sized(font);
+            int total=hour.width+DialEditorGeometry.TIME_GAP+minute.width;
+            int x=old.x+(old.width-total)/2,y=old.y+(old.height-hour.height)/2;
+            hour=hour.at(x,y);minute=minute.at(x+hour.width+DialEditorGeometry.TIME_GAP,y);
+            if(!DialEditorGeometry.valid(hour)||!DialEditorGeometry.valid(minute))return false;
+            for(int i=0;i<nodes.size();i++){if("HOUR".equals(nodes.get(i).id))nodes.set(i,hour);else if("MIN".equals(nodes.get(i).id))nodes.set(i,minute);}
+        }else{
+            for(int i=0;i<nodes.size();i++){
+                DialProject.Element old=nodes.get(i);
+                if(!old.id.equals(id)&&!(neoMode&&old.id.equals(pairedField(id))))continue;
+                DialProject.Element resized=old.sized(font);
+                resized=resized.at(old.x+(old.width-resized.width)/2,old.y+(old.height-resized.height)/2);
+                if(!DialEditorGeometry.valid(resized))return false;nodes.set(i,resized);
+            }
+        }
+        project=project.with(project.name,project.background,nodes);return true;
     }
     private void updateFeedback(){
+        try{DialCaptionRenderer.validate(project);}catch(java.io.IOException invalid){status(tx(invalid.getMessage()));return;}
         int overlaps=0;for(int i=0;i<project.elements.size();i++)for(int j=i+1;j<project.elements.size();j++)
             if(project.elements.get(i).overlaps(project.elements.get(j)))overlaps++;
-        status((project.background==null?tx("Выберите фотографию. "):"")+tx("Показателей: ")+project.elements.size()+tx(" из 11. ")
+        String preparation=neoMode?NeoProjectCompiler.incompatibility(project):null;
+        if(preparation!=null&&(!project.elements.isEmpty()||project.analogClock)){status(tx(preparation));return;}
+        status((project.background==null?tx(neoMode?"Чёрный фон. Фотография необязательна. ":"Выберите фотографию. "):"")+tx("Показателей: ")+project.elements.size()+tx(neoMode?" из 10. ":" из 11. ")
             +(overlaps>0?tx("Перекрытий: ")+overlaps+tx(". Оранжевые рамки перекрываются; порядок на часах не гарантирован."):""));
     }
+    private boolean canSave(){return !busy&&project!=null&&(!project.elements.isEmpty()||project.analogClock)&&pendingUri.isEmpty()
+        &&(neoMode&&project.background==null||source!=null&&project.background!=null);}
     private void save() {
-        if(busy)return;Bitmap preview=null;
-        try {project.validate(true);if(source==null)throw new IllegalArgumentException(tx("Фотография ещё не готова"));
-            preview=DialEditorView.preview(project,background);setBusy(true);status(tx("Сохранение ревизии…"));
-            DialProject snapshot=project;Bitmap image=preview;
+        if(!canSave())return;
+        try {project.validate(false);DialCaptionRenderer.validate(project);setBusy(true);status(tx("Сохранение ревизии…"));
+            DialProject snapshot=project;boolean savedForNeo=neoMode;
             worker.execute(()->{
-                try {DialProjectRepository.Revision saved=repository.save(snapshot,image);
+                Bitmap loaded=null,rendered=null,quantized=null,image=null;
+                try {
+                    DialProject savedProject=snapshot;
+                    if(savedProject.background==null){
+                        Bitmap black=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+                        byte[] png;
+                        try{black.eraseColor(Color.BLACK);java.io.ByteArrayOutputStream output=new java.io.ByteArrayOutputStream();
+                            if(!black.compress(Bitmap.CompressFormat.PNG,100,output))throw new java.io.IOException(tx("Не удалось сохранить чёрный фон"));png=output.toByteArray();}
+                        finally{black.recycle();}
+                        DialImageNormalizer.Result normalized=new DialImageNormalizer.Result(png,466,466);
+                        repository.storeSource(normalized);savedProject=savedProject.with(savedProject.name,normalized.background,savedProject.elements);
+                    }
+                    savedProject.validate(true);loaded=repository.loadSource(savedProject.background);
+                    rendered=DialImageNormalizer.renderBackground(loaded,savedProject.background);
+                    quantized=Gt01PgfCodec.quantizedPreview(rendered);image=DialEditorView.preview(savedProject,quantized,savedForNeo,true);
+                    DialProjectRepository.Revision saved=repository.save(savedProject,image);
                     main.post(()->{if(destroyed)return;project=saved.project;setBusy(false);
                         try{repository.closeDraft();}catch(Exception e){message(e.getMessage());}
                         project=null;if(dialog!=null){dialog.setOnDismissListener(null);dialog.dismiss();dialog=null;}
                         recycleImages();galleryChanged.run();message(tx("Циферблат сохранён в вашей галерее."));});
-                }catch(Exception e){main.post(()->{if(!destroyed){setBusy(false);status(e.getMessage());message(e.getMessage());}});}
-                finally{image.recycle();}
+                }catch(Exception|OutOfMemoryError e){main.post(()->{if(!destroyed){setBusy(false);status(e.getMessage());message(e.getMessage());}});}
+                finally{if(image!=null)image.recycle();if(quantized!=null)quantized.recycle();if(rendered!=null)rendered.recycle();if(loaded!=null)loaded.recycle();}
             });
-        }catch(Exception e){if(preview!=null)preview.recycle();message(e.getMessage());}
+        }catch(Exception e){setBusy(false);message(e.getMessage());}
     }
     void checkpoint() {
         if(project==null||destroyed)return;
@@ -407,7 +636,7 @@ final class DialEditorController implements DialEditorView.Listener {
     }
     private void recycleImages(){if(background!=null){background.recycle();background=null;}if(source!=null){source.recycle();source=null;}}
     private void setBusy(boolean value){busy=value;if(form!=null)enable(form,!value);
-        if(saveButton!=null)saveButton.setEnabled(!value&&project!=null&&source!=null&&project.background!=null&&!project.elements.isEmpty());
+        if(saveButton!=null)saveButton.setEnabled(canSave());
         if(zoom!=null)zoom.setEnabled(!value&&cropMode&&project!=null&&project.background!=null);}
     private static void enable(View v,boolean enabled){v.setEnabled(enabled);if(v instanceof ViewGroup){ViewGroup group=(ViewGroup)v;
         for(int i=0;i<group.getChildCount();i++)enable(group.getChildAt(i),enabled);}}
@@ -423,9 +652,17 @@ final class DialEditorController implements DialEditorView.Listener {
         background.setColor(selected?Color.rgb((Color.red(ui.panel)*9+Color.red(ui.accent))/10,(Color.green(ui.panel)*9+Color.green(ui.accent))/10,(Color.blue(ui.panel)*9+Color.blue(ui.accent))/10):ui.panel);
         background.setStroke(ui.dp(1),selected?ui.accent:ui.border);tile.setBackground(background);tile.setSelected(selected);
         tile.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tile.setPadding(ui.dp(10),0,ui.dp(8),0);tile.setMaxLines(2);
-        int icon=switch(id){case "TIME_M_D","TIME_W"->android.R.drawable.ic_menu_today;case "HOUR","MIN","TIME_S","AM_PM"->android.R.drawable.ic_menu_recent_history;case "HEART"->android.R.drawable.ic_menu_myplaces;case "DISTAN","STEPS"->android.R.drawable.ic_menu_directions;case "BATTERY"->android.R.drawable.ic_lock_idle_charging;default->android.R.drawable.ic_menu_compass;};
-        android.graphics.drawable.Drawable glyph=activity.getDrawable(icon).mutate();glyph.setTint(selected?ui.accent:ui.muted);glyph.setBounds(0,0,ui.dp(18),ui.dp(18));
-        tile.setCompoundDrawables(glyph,null,null,null);tile.setCompoundDrawablePadding(ui.dp(8));
+        UiIcons.Kind icon=switch(id){
+            case "TIME_M_D","TIME_W"->UiIcons.Kind.CALENDAR;
+            case "HOUR","MIN","TIME_S","AM_PM"->UiIcons.Kind.WATCH;
+            case "HEART"->UiIcons.Kind.HEART;
+            case "DISTAN","STEPS"->UiIcons.Kind.STEPS;
+            case "KCAL"->UiIcons.Kind.FLAME;
+            default->UiIcons.Kind.ACTIVITY;
+        };
+        android.graphics.drawable.Drawable glyph=UiIcons.drawable(icon,selected?ui.accent:ui.muted);
+        glyph.setBounds(0,0,ui.dp(18),ui.dp(18));
+        tile.setCompoundDrawablesRelative(glyph,null,null,null);tile.setCompoundDrawablePadding(ui.dp(8));
     }
     private String fieldLabel(DialRuntimeProfile.Field field){return "HOUR".equals(field.id)?tx("Часы (HH)"):tx(field.label);}
     private String tx(String text){return UiText.choose("en".equals(new AppPreferences(activity).language()),text);}

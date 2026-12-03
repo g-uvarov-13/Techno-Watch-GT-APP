@@ -32,13 +32,21 @@ final class Gt01DialValidator {
                 String reference=j+"|"+base.offset+"|"+e.offset+"|"+base.length+"|"+e.length;
                 if(!checkedRefs.add(reference))continue;
                 byte[] blob=Gt01DialContainerCodec.blob(candidate,e),original=Gt01DialContainerCodec.blob(donor.bytes,base);
-                if(j==34)Gt01DialContainerCodec.require(Arrays.equals(blob,compiler.runtime(snapshot.project)),"Runtime состав");
-                else if(j==37)Gt01PlbCodec.validate(blob,original,snapshot.project);
+                if(j==34)Gt01DialContainerCodec.require(Arrays.equals(blob,compiler.runtimeForSnapshot(snapshot)),"Runtime состав");
+                else if(j==37)Gt01PlbCodec.validate(blob,original,snapshot.project,snapshot.weekday());
                 else if(j==44){
                     Gt01DialContainerCodec.require(Arrays.equals(blob,compiler.manifest(snapshot.identity)),"Manifest байты");
                     org.json.JSONObject manifest=Gt01DialCompiler.json(blob);
                     Gt01DialContainerCodec.require(snapshot.identity.id.equals(manifest.getString("id"))&&snapshot.identity.alias.equals(manifest.getString("alias"))
                         &&snapshot.identity.name.equals(manifest.getString("name")),"Manifest identity");
+                }else if(snapshot.hasWeekday()&&weekdayDay(j)>=0){
+                    byte[] frozen=snapshot.weekday().image(weekdayDay(j));
+                    Gt01DialContainerCodec.require(Arrays.equals(blob,frozen),"Weekday PGF differs from frozen snapshot");
+                    Gt01WeekdayPgfCodec.decode(blob);
+                    Gt01DialContainerCodec.require(Arrays.equals(Arrays.copyOf(blob,28),Arrays.copyOf(original,28))&&blob[34]==original[34]&&blob[35]==original[35],"Weekday PGF immutable header");
+                }else if(snapshot.project.analogClock&&handPart(j)!=null){
+                    byte[] expected=Gt01HandPaletteTint.apply(original,snapshot.project.analogStyle.color(handPart(j)));
+                    Gt01DialContainerCodec.require(Arrays.equals(blob,expected),"GT analog hand tint differs from project");
                 }else if(j==60){
                     byte[] header=Arrays.copyOf(blob,46);System.arraycopy(original,36,header,36,10);
                     Gt01DialContainerCodec.require(Arrays.equals(header,Arrays.copyOf(original,46)),"PGF неизменяемый заголовок");
@@ -51,6 +59,10 @@ final class Gt01DialValidator {
             }
         }
         return new VerifiedLocalPackage(candidate,snapshot);
+    }
+    private static int weekdayDay(int index){int[] indices={11,16,22,29,36,42,46};for(int i=0;i<indices.length;i++)if(indices[i]==index)return i;return -1;}
+    private static DialAnalogStyle.Part handPart(int index){
+        return switch(index){case 65->DialAnalogStyle.Part.HOUR;case 55->DialAnalogStyle.Part.MINUTE;case 23->DialAnalogStyle.Part.SECOND;default->null;};
     }
     private Gt01DialValidator(){}
 }

@@ -39,44 +39,92 @@ final class Gt01DialCompiler {
         final DialProject project;
         final Identity identity;
         final String sha256;
-        private final byte[] canonical,source,bgra;
+        private final byte[] canonical,source,bgra,weekday;
         private Snapshot(DialProject project,Identity identity,byte[] source,byte[] bgra)throws Exception {
+            this(project,identity,source,bgra,null);
+        }
+        private Snapshot(DialProject project,Identity identity,byte[] source,byte[] bgra,byte[] weekday)throws Exception{
             project.validate(true);Gt01DialContainerCodec.require(project.revision>=1,"Сначала сохраните проект");
             this.project=project;this.identity=identity;this.canonical=canonicalProject(project);
             this.source=source.clone();this.bgra=bgra.clone();checkSource(project,this.source);
-            Gt01DialContainerCodec.require(bgra.length==Gt01PgfCodec.PIXEL_BYTES,"Snapshot BGRA размер");
-            for(int i=3;i<bgra.length;i+=4)Gt01DialContainerCodec.require((bgra[i]&255)==255,"Snapshot прозрачность");
+            this.weekday=weekday==null?null:weekday.clone();validateEnvelopeParts(project,this.source,this.bgra,this.weekday);
+            sha256=envelopeHash(identity,canonical,this.source,this.bgra,this.weekday);
+        }
+        private static String envelopeHash(Identity identity,byte[] canonical,byte[] source,byte[] bgra,byte[] weekday)throws Exception{
             MessageDigest digest=MessageDigest.getInstance("SHA-256");
             DataOutputStream framed=new DataOutputStream(new DigestOutputStream(new OutputStream(){
                 public void write(int value){}
                 public void write(byte[] bytes,int offset,int length){}
             },digest));
-            for(byte[] part:new byte[][]{utf8("gtdial-compiler-snapshot-v1"),utf8(DialRuntimeProfile.ID),utf8(PROFILE_SHA),utf8(DONOR_SHA),
-                utf8(APP_SHA),utf8(MAIN_SHA),utf8(identity.id),utf8(identity.alias),utf8(identity.name),canonical,this.source,this.bgra}) {
+            for(byte[] part:new byte[][]{utf8(weekday==null?"gtdial-compiler-snapshot-v1":"gtdial-compiler-snapshot-v2"),utf8(DialRuntimeProfile.ID),utf8(PROFILE_SHA),utf8(DONOR_SHA),
+                utf8(APP_SHA),utf8(MAIN_SHA),utf8(identity.id),utf8(identity.alias),utf8(identity.name),canonical,source,bgra}) {
                 framed.writeInt(part.length);framed.write(part);
             }
+            if(weekday!=null){framed.writeInt(weekday.length);framed.write(weekday);}
             framed.flush();StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.US,"%02x",b&255));
-            sha256=hash.toString();
+            return hash.toString();
         }
         byte[] projectBytes(){return canonical.clone();}
         byte[] sourceBytes(){return source.clone();}
         byte[] backgroundBytes(){return bgra.clone();}
+        boolean hasWeekday(){return weekday!=null;}
+        byte[] weekdayBytes(){return weekday==null?null:weekday.clone();}
+        Gt01WeekdaySnapshotData weekday()throws IOException{return weekday==null?null:Gt01WeekdaySnapshotData.decode(weekday);}
         byte[] metadata() {
-            return utf8("{\"format\":\"gtdial-compiler-snapshot\",\"schemaVersion\":1,\"runtimeProfile\":"+quote(DialRuntimeProfile.ID)
+            return metadataBytes(identity,canonical,source,bgra,weekday,sha256);
+        }
+        private static byte[] metadataBytes(Identity identity,byte[] canonical,byte[] source,byte[] bgra,byte[] weekday,String sha256){
+            return utf8("{\"format\":\"gtdial-compiler-snapshot\",\"schemaVersion\":"+(weekday==null?1:2)+",\"runtimeProfile\":"+quote(DialRuntimeProfile.ID)
                 +",\"profileSha256\":"+quote(PROFILE_SHA)+",\"donorSha256\":"+quote(DONOR_SHA)+",\"appSha256\":"+quote(APP_SHA)
                 +",\"mainSha256\":"+quote(MAIN_SHA)+",\"counter\":"+identity.counter+",\"id\":"+quote(identity.id)
                 +",\"alias\":"+quote(identity.alias)+",\"manifestName\":"+quote(identity.name)+",\"projectSha256\":"+quote(DialImageNormalizer.hash(canonical))
                 +",\"sourceSha256\":"+quote(DialImageNormalizer.hash(source))+",\"sourceLength\":"+source.length
                 +",\"backgroundSha256\":"+quote(DialImageNormalizer.hash(bgra))+",\"backgroundLength\":"+bgra.length
+                +(weekday==null?"":",\"weekdaySha256\":"+quote(DialImageNormalizer.hash(weekday))+",\"weekdayLength\":"+weekday.length)
                 +",\"snapshotSha256\":"+quote(sha256)+"}");
+        }
+        static byte[] envelopeMetadata(DialProject project,Identity identity,byte[] source,byte[] bgra,byte[] weekday)throws Exception{
+            validateEnvelopeParts(project,source,bgra,weekday);byte[] canonical=canonicalProject(project);
+            return metadataBytes(identity,canonical,source,bgra,weekday,envelopeHash(identity,canonical,source,bgra,weekday));
+        }
+        static String restoreEnvelope(byte[] metadata,byte[] canonical,byte[] source,byte[] bgra,byte[] weekday)throws Exception{
+            JSONObject json=json(metadata);Object counter=json.get("counter"),version=json.get("schemaVersion");
+            Gt01DialContainerCodec.require(counter instanceof Integer&&version instanceof Integer,"Snapshot identity/schema");
+            int schema=(Integer)version;Gt01DialContainerCodec.require(schema==1||schema==2,"Snapshot schema");
+            Gt01DialContainerCodec.require((schema==2)==(weekday!=null),"Snapshot weekday sidecar presence");
+            DialProject project=parseCanonical(canonical);Identity identity=new Identity((Integer)counter);
+            byte[] expected=envelopeMetadata(project,identity,source,bgra,weekday);
+            Gt01DialContainerCodec.require(Arrays.equals(metadata,expected),"Snapshot metadata или байты изменены");
+            return envelopeHash(identity,canonical,source,bgra,weekday);
+        }
+        private static void validateEnvelopeParts(DialProject project,byte[] source,byte[] bgra,byte[] weekday)throws Exception{
+            project.validate(true);Gt01DialContainerCodec.require(project.revision>=1,"Сначала сохраните проект");
+            Gt01DialContainerCodec.require(source!=null&&source.length>0&&source.length<=DialImageNormalizer.MAX_BYTES
+                &&project.background.sha256.equals(DialImageNormalizer.hash(source)),"Snapshot source SHA/size");
+            Gt01DialContainerCodec.require(bgra!=null&&bgra.length==Gt01PgfCodec.PIXEL_BYTES,"Snapshot BGRA размер");
+            for(int i=3;i<bgra.length;i+=4)Gt01DialContainerCodec.require((bgra[i]&255)==255,"Snapshot прозрачность");
+            if(weekday!=null){
+                Gt01WeekdaySnapshotData data=Gt01WeekdaySnapshotData.decode(weekday);DialProject.Element field=null;
+                for(DialProject.Element element:project.elements)if("TIME_W".equals(element.id))field=element;
+                Gt01DialContainerCodec.require(field!=null&&data.x>=field.x&&data.y>=field.y&&data.x+data.width<=field.x+field.width
+                    &&data.y+data.height<=field.y+field.height,"Snapshot weekday outside author box");
+            }
         }
         static Snapshot capture(DialProject project,Identity identity,byte[] source,byte[] exactOpaqueBgra)throws Exception {
             return new Snapshot(project,identity,source,exactOpaqueBgra);
         }
+        static Snapshot captureWithWeekday(DialProject project,Identity identity,byte[] source,byte[] exactOpaqueBgra,Gt01WeekdaySnapshotData weekday)throws Exception{
+            Gt01DialContainerCodec.require(weekday!=null,"Missing frozen weekday images");
+            return new Snapshot(project,identity,source,exactOpaqueBgra,weekday.bytes());
+        }
         static Snapshot restore(byte[] metadata,byte[] canonical,byte[] source,byte[] bgra)throws Exception {
+            return restore(metadata,canonical,source,bgra,null);
+        }
+        static Snapshot restore(byte[] metadata,byte[] canonical,byte[] source,byte[] bgra,byte[] weekday)throws Exception{
+            restoreEnvelope(metadata,canonical,source,bgra,weekday);
             JSONObject json=json(metadata);Object n=json.get("counter");
             Gt01DialContainerCodec.require(n instanceof Integer,"Snapshot identity counter");
-            DialProject p=parseCanonical(canonical);Snapshot restored=new Snapshot(p,new Identity((Integer)n),source,bgra);
+            DialProject p=parseCanonical(canonical);Snapshot restored=new Snapshot(p,new Identity((Integer)n),source,bgra,weekday);
             Gt01DialContainerCodec.require(Arrays.equals(metadata,restored.metadata())&&Arrays.equals(canonical,restored.canonical),"Snapshot metadata или байты изменены");
             return restored;
         }
@@ -104,7 +152,8 @@ final class Gt01DialCompiler {
     }
     byte[] compile(Snapshot snapshot)throws Exception {
         snapshot.project.validate(true);Map<Integer,byte[]> replacements=new HashMap<>();
-        byte[] runtime=runtime(snapshot.project),plb=Gt01PlbCodec.build(donor.resource(37),snapshot.project);
+        Gt01WeekdaySnapshotData weekday=snapshot.weekday();
+        byte[] runtime=runtime(mainTemplate,snapshot.project,snapshot.hasWeekday()),plb=Gt01PlbCodec.build(donor.resource(37),snapshot.project,weekday);
         byte[] pgf=Gt01PgfCodec.encode(donor.resource(60),snapshot.backgroundBytes()),manifest=manifest(snapshot.identity);
         for(Gt01DialContainerCodec.LocaleTable locale:donor.locales){
             for(int index:new int[]{34,37,44,60}){
@@ -113,11 +162,56 @@ final class Gt01DialCompiler {
                 Gt01DialContainerCodec.require(prior==null||Arrays.equals(prior,bytes),"Несогласованная замена");
             }
         }
+        if(weekday!=null){
+            int[] targets={11,16,22,29,36,42,46};
+            for(int day=0;day<targets.length;day++)for(Gt01DialContainerCodec.LocaleTable locale:donor.locales){
+                int index=targets[day],offset=locale.entries.get(index).offset;
+                for(Gt01DialContainerCodec.LocaleTable table:donor.locales)for(int other=0;other<table.entries.size();other++)
+                    Gt01DialContainerCodec.require(table.entries.get(other).offset!=offset||other==index,"Weekday resource alias mismatch");
+                byte[] image=weekday.image(day),prior=replacements.put(offset,image);
+                Gt01DialContainerCodec.require(prior==null||Arrays.equals(prior,image),"Несогласованная замена дня недели");
+            }
+        }
+        if(snapshot.project.analogClock){
+            int[] indices={65,55,23};DialAnalogStyle.Part[] parts={DialAnalogStyle.Part.HOUR,DialAnalogStyle.Part.MINUTE,DialAnalogStyle.Part.SECOND};
+            for(int hand=0;hand<indices.length;hand++){
+                int tint=snapshot.project.analogStyle.color(parts[hand]);if(tint==0||tint==0xFFFFFFFF)continue;
+                int index=indices[hand];
+                for(Gt01DialContainerCodec.LocaleTable locale:donor.locales){
+                    Gt01DialContainerCodec.Entry entry=locale.entries.get(index);
+                    for(Gt01DialContainerCodec.LocaleTable table:donor.locales)for(int other=0;other<table.entries.size();other++)
+                        Gt01DialContainerCodec.require(table.entries.get(other).offset!=entry.offset||other==index,"Analog hand resource alias mismatch");
+                    byte[] image=Gt01HandPaletteTint.apply(Gt01DialContainerCodec.blob(donor.bytes,entry),tint),prior=replacements.put(entry.offset,image);
+                    Gt01DialContainerCodec.require(prior==null||Arrays.equals(prior,image),"Несогласованная замена стрелки GT01");
+                }
+            }
+        }
         return Gt01DialContainerCodec.rebuild(donor,replacements);
     }
     byte[] runtime(DialProject p) {
-        StringBuilder ids=new StringBuilder("[");for(DialProject.Element e:p.elements){if(ids.length()>1)ids.append(',');ids.append(quote(e.id));}ids.append(']');
-        return utf8(new String(mainTemplate,StandardCharsets.UTF_8).replace(MARKER,ids.toString()));
+        return runtime(mainTemplate,p);
+    }
+    byte[] runtimeForSnapshot(Snapshot snapshot){return runtime(mainTemplate,snapshot.project,snapshot.hasWeekday());}
+    static byte[] runtime(byte[] template,DialProject p){
+        return runtime(template,p,false);
+    }
+    static byte[] runtime(byte[] template,DialProject p,boolean weekday){
+        StringBuilder ids=new StringBuilder("[");for(DialProject.Element e:p.elements){if(ids.length()>1)ids.append(',');ids.append(quote(e.id));}
+        if(p.analogClock){if(ids.length()>1)ids.append(',');ids.append(quote("QCCLOCK"));}ids.append(']');
+        String runtime=new String(template,StandardCharsets.UTF_8);
+        if(p.analogClock){
+            String anchor="    var now = new Date();";
+            if(runtime.indexOf(anchor)<0||runtime.indexOf(anchor)!=runtime.lastIndexOf(anchor))throw new IllegalArgumentException("GT01 analog runtime anchor mismatch");
+            String returnAnchor="    return {\n      HOUR:";
+            if(runtime.indexOf(returnAnchor)<0||runtime.indexOf(returnAnchor)!=runtime.lastIndexOf(returnAnchor))throw new IllegalArgumentException("GT01 analog return anchor mismatch");
+            runtime=runtime.replace(returnAnchor,"    return {\n      QCCLOCK: {millisecond: true, hour: {x: 20, y: 113}, minute: {x: 19, y: 143}, second: {x: 16, y: 162}, value: (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) * 1000},\n      HOUR:");
+        }
+        if(weekday){
+            String anchor="TIME_W: this.text(days[now.getDay()])";
+            if(runtime.indexOf(anchor)<0||runtime.indexOf(anchor)!=runtime.lastIndexOf(anchor))throw new IllegalArgumentException("GT01 weekday runtime anchor mismatch");
+            runtime=runtime.replace(anchor,"TIME_W: {value: \"images/0week\" + now.getDay() + \".png\"}");
+        }
+        return utf8(runtime.replace(MARKER,ids.toString()));
     }
     byte[] manifest(Identity identity)throws Exception {
         String text=new String(donor.resource(44),StandardCharsets.UTF_8);
@@ -138,8 +232,22 @@ final class Gt01DialCompiler {
             .append(b.x).append(',').append(b.y).append(',').append(b.size).append(',').append(b.size).append("]},\"elements\":[");
         boolean first=true;for(DialProject.Element e:p.elements){if(!first)text.append(',');first=false;
             text.append("{\"id\":").append(quote(e.id)).append(",\"rect\":[").append(e.x).append(',').append(e.y).append(',').append(e.width).append(',').append(e.height)
-                .append("],\"argb\":").append(quote(String.format(Locale.US,"#%08X",e.argb))).append('}');}
-        return utf8(text.append("]}").toString());
+                .append("],\"argb\":").append(quote(String.format(Locale.US,"#%08X",e.argb)));
+            if(e.fontPixels!=DialRuntimeProfile.field(e.id).fontPixels)text.append(",\"fontPixels\":").append(e.fontPixels);
+            if(!e.caption.isEmpty())text.append(",\"caption\":").append(quote(e.caption));
+            if(e.captionPixels!=12)text.append(",\"captionPixels\":").append(e.captionPixels);
+            text.append('}');}
+        text.append(']');if(p.analogClock)text.append(",\"analogClock\":true");
+        if(p.timeColon)text.append(",\"timeColon\":true");
+        if(!p.analogStyle.isDefault()){
+            text.append(",\"analogStyle\":[");
+            for(DialAnalogStyle.Part part:DialAnalogStyle.Part.values()){
+                if(part.ordinal()>0)text.append(',');
+                text.append(p.analogStyle.color(part));
+            }
+            text.append(']');
+        }
+        return utf8(text.append('}').toString());
     }
     static DialProject parseCanonical(byte[] bytes)throws Exception {
         JSONObject json=json(bytes);JSONArray nodes=json.getJSONArray("elements");

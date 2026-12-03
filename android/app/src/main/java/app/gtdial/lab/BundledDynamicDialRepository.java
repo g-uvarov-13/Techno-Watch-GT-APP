@@ -16,7 +16,7 @@ import java.util.Map;
 /** Loads the presentation catalog, while package writes use a separate compiled allow-list. */
 public final class BundledDynamicDialRepository {
     interface CoordinateLogger { void log(String line); }
-    private static final String REGISTRY_SHA256="19ed85dad6c61446edd617c46811bb3b2599da8bfe6a3faba7984e77c3b26a0a";
+    private static final String REGISTRY_SHA256="b62fca9b8effe36be896ac0a78b62837c8d10105c31a1c8be931eb4c10824a4e";
     private static final String SHARED_COORDINATES_SHA256="426704a20a68e3973cd02f0f3aa748679a54447756c2090208a4efbae68d8bf7";
     private static final String LEGACY_SHA256="928f548c744539c751f20c2d11771f21c052923beab258056d3f6ff21f219e3e";
     private static final String LEGACY_BASE_SHA256="dfaac700817e3d363c7a03e8f6b053c1e7daf8b869e2a6c800fdcd782123edad";
@@ -31,14 +31,14 @@ public final class BundledDynamicDialRepository {
             verifyRegistryAsset();
             JSONObject root=new JSONObject(new String(read(context,"dynamic_dials/catalog.json"),java.nio.charset.StandardCharsets.UTF_8));
             if(root.getInt("schemaVersion")!=2)throw new IOException("Unsupported bundled catalog");
-            JSONArray source=root.optJSONArray("items");if(source==null||source.length()!=14)throw new IOException("Invalid bundled catalog items");
+            JSONArray source=root.optJSONArray("items");if(source==null||source.length()!=29)throw new IOException("Invalid bundled catalog items");
             java.util.ArrayList<BundledDynamicDial> parsed=new java.util.ArrayList<>();java.util.HashSet<String> faceIds=new java.util.HashSet<>();
             for(int i=0;i<source.length();i++){
                 JSONObject item=source.getJSONObject(i);String id=item.getString("id");if(!faceIds.add(id))throw new IOException("Duplicate bundled dial id");
-                JSONArray rawPalettes=item.getJSONArray("palettes");int expectedPalettes="base3000".equals(id)?1:6;if(rawPalettes.length()!=expectedPalettes)throw new IOException("Invalid dial palettes");
+                JSONArray rawPalettes=item.getJSONArray("palettes");boolean singlePalette="base3000".equals(id)||id.matches("theme-(0[1-9]|1[0-5])");int expectedPalettes=singlePalette?1:6;if(rawPalettes.length()!=expectedPalettes)throw new IOException("Invalid dial palettes");
                 BundledDynamicDial.Palette[] palettes=new BundledDynamicDial.Palette[expectedPalettes];java.util.HashSet<String> paletteIds=new java.util.HashSet<>();
                 for(int x=0;x<expectedPalettes;x++){JSONObject p=rawPalettes.getJSONObject(x),c=p.getJSONObject("colors");palettes[x]=new BundledDynamicDial.Palette(p.getString("id"),p.getString("name"),c.getString("background"),c.getString("primary"),c.getString("secondary"),c.getString("accent"),c.getString("muted"));if(!paletteIds.add(palettes[x].id))throw new IOException("Duplicate palette id");}
-                if(expectedPalettes==1&&!paletteIds.contains("phosphor"))throw new IOException("Invalid shared-base palette");
+                if(singlePalette&&!paletteIds.contains("base3000".equals(id)?"phosphor":"original"))throw new IOException("Invalid single-palette face");
                 String faceId="pipboy01".equals(id)?null:id;
                 Map<String,BundledDynamicDial.PackageVariant> variants=variantsFor(faceId,paletteIds);
                 String legacyAsset=null,legacyHash=null,baseHash=null,legacyInternal=null,legacyPalette=null;long legacySize=0;
@@ -66,7 +66,7 @@ public final class BundledDynamicDialRepository {
 
     private void verifyRegistryAsset()throws IOException{
         byte[] bytes=read(context,"dynamic_dials/offline-package-registry.json");if(!REGISTRY_SHA256.equals(sha256(bytes)))throw new IOException("Offline package registry hash mismatch");
-        try{JSONObject root=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));JSONArray records=root.getJSONArray("items");if(root.getInt("schemaVersion")!=1||records.length()!=73)throw new IOException("Offline package registry shape mismatch");java.util.HashSet<String> seen=new java.util.HashSet<>();
+        try{JSONObject root=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));JSONArray records=root.getJSONArray("items");if(root.getInt("schemaVersion")!=1||records.length()!=88)throw new IOException("Offline package registry shape mismatch");java.util.HashSet<String> seen=new java.util.HashSet<>();
             for(int i=0;i<records.length();i++){JSONObject o=records.getJSONObject(i);String key=key(o.getString("faceId"),o.getString("paletteId"));BundledDynamicDial.PackageVariant expected=COMPILED_VARIANTS.get(key);if(expected==null||!seen.add(key)||!expected.packageAsset.equals(o.getString("packageAsset"))||!expected.packageSha256.equalsIgnoreCase(o.getString("packageSha256"))||expected.packageSize!=o.getLong("packageSize")||!expected.internalPackageId.equals(o.getString("internalPackageId"))||!expected.alias.equals(o.getString("alias")))throw new IOException("Offline package registry entry mismatch: "+key);}
             if(seen.size()!=COMPILED_VARIANTS.size())throw new IOException("Offline package registry incomplete");
         }catch(org.json.JSONException e){throw new IOException("Malformed offline package registry",e);}
@@ -126,7 +126,7 @@ public final class BundledDynamicDialRepository {
         if(v==null)throw new IOException("Receipt package is not a pinned prior Dial Lab variant");
         return v;
     }
-    static boolean isCompiledVariant(String internalId,String alias,long size,String sha){if(internalId==null||alias==null||sha==null)return false;for(BundledDynamicDial.PackageVariant v:COMPILED_VARIANTS.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_DIAL_LAB.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_DIAL_LAB_V4.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V5.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V6.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V7.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V8.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V9.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V10.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V11.values())if(matches(v,internalId,alias,size,sha))return true;return "com.gtdial.pipboy01".equals(internalId)&&BundledDynamicDial.REMOTE_ALIAS.equals(alias)&&size==536153L&&LEGACY_SHA256.equalsIgnoreCase(sha);}
+    static boolean isCompiledVariant(String internalId,String alias,long size,String sha){if(internalId==null||alias==null||sha==null)return false;for(BundledDynamicDial.PackageVariant v:COMPILED_VARIANTS.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_DIAL_LAB.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_DIAL_LAB_V4.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V5.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V6.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V7.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V8.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V9.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V10.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_THEMES.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_THEME_COLORS.values())if(matches(v,internalId,alias,size,sha))return true;for(BundledDynamicDial.PackageVariant v:HISTORICAL_V11.values())if(matches(v,internalId,alias,size,sha))return true;return "com.gtdial.pipboy01".equals(internalId)&&BundledDynamicDial.REMOTE_ALIAS.equals(alias)&&size==536153L&&LEGACY_SHA256.equalsIgnoreCase(sha);}
 
     private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_DIAL_LAB=historicalDialLab();
     private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_DIAL_LAB_V4=historicalDialLabV4();
@@ -136,6 +136,54 @@ public final class BundledDynamicDialRepository {
     private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_V8=historicalV8();
     private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_V9=historicalV9();
     private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_V10=historicalV10();
+    // Retain exact 1.0.14 receipts for safe ownership checks and replacement.
+    private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_THEMES=historicalThemes();
+    private static Map<String,BundledDynamicDial.PackageVariant> historicalThemes(){
+        Map<String,BundledDynamicDial.PackageVariant> variants=new LinkedHashMap<>();
+        BundledDynamicDial.PackageVariant[] prior={
+        new BundledDynamicDial.PackageVariant("theme-01","original","dynamic_dials/theme-01/face.dial","6443bf7933103d4a3b0b444b021d17c06f77cbaf2b07d707e5dffe92b68b8450",596207L,"com.gtdial.theme01","0312202601"),
+        new BundledDynamicDial.PackageVariant("theme-02","original","dynamic_dials/theme-02/face.dial","02a9ea224b6faf82f8001b7da4997aabd9bd2e59cc14c141fa78c73453f173e4",661605L,"com.gtdial.theme02","0312202602"),
+        new BundledDynamicDial.PackageVariant("theme-03","original","dynamic_dials/theme-03/face.dial","4bad10c69c6257ed6f1d1c1ea786f473126d6e0af5f7a078dea0fb414b463a1f",657713L,"com.gtdial.theme03","0312202603"),
+        new BundledDynamicDial.PackageVariant("theme-04","original","dynamic_dials/theme-04/face.dial","c16f6cd51ffe03943b225f2fb7a98c6799edc84fe4cfa62fcf1f1ad8660cd075",688567L,"com.gtdial.theme04","0312202604"),
+        new BundledDynamicDial.PackageVariant("theme-05","original","dynamic_dials/theme-05/face.dial","88769f4078b3a5134fc6ec8de5c45328d157b4ab4143f30626fe707b724e10ec",744710L,"com.gtdial.theme05","0312202605"),
+        new BundledDynamicDial.PackageVariant("theme-06","original","dynamic_dials/theme-06/face.dial","958354046f099b06d5e2a796d57363b60d4cc00341ff18b616e4848e86375287",665476L,"com.gtdial.theme06","0312202606"),
+        new BundledDynamicDial.PackageVariant("theme-07","original","dynamic_dials/theme-07/face.dial","0dc323f1bdf72d0b33b96eaf99cd011848dc7605f90f39118d4f26e0859a4f60",575074L,"com.gtdial.theme07","0312202607"),
+        new BundledDynamicDial.PackageVariant("theme-08","original","dynamic_dials/theme-08/face.dial","d3765ee6c40763d2b8eb81999bca34003ff2cdb5d17aeb66033ff117a55471ff",618505L,"com.gtdial.theme08","0312202608"),
+        new BundledDynamicDial.PackageVariant("theme-09","original","dynamic_dials/theme-09/face.dial","922bf09a76b6f7f0873110143ff3ab7b2b0c74f32e581fc9a311978d1b34e7b9",486819L,"com.gtdial.theme09","0312202609"),
+        new BundledDynamicDial.PackageVariant("theme-10","original","dynamic_dials/theme-10/face.dial","f68eb17994ad8b16c4c594d2150b2ee4071970ed515441e2db95348bbb1962dc",671821L,"com.gtdial.theme10","0312202610"),
+        new BundledDynamicDial.PackageVariant("theme-11","original","dynamic_dials/theme-11/face.dial","678ac17fc75e213c3b5015aa4ddd60897024142417dc910268a7b27dfefe3323",560566L,"com.gtdial.theme11","0312202611"),
+        new BundledDynamicDial.PackageVariant("theme-12","original","dynamic_dials/theme-12/face.dial","71639aba59942e245ec6acc5d6af20cb10597dcd50e8f43a83c9bc3ca6eeb212",467091L,"com.gtdial.theme12","0312202612"),
+        new BundledDynamicDial.PackageVariant("theme-13","original","dynamic_dials/theme-13/face.dial","02b5b6c52c5811e7aae5f56d484386bb1941e6d90b920df0bd26fe62e2e0b874",801704L,"com.gtdial.theme13","0312202613"),
+        new BundledDynamicDial.PackageVariant("theme-14","original","dynamic_dials/theme-14/face.dial","e4954044ff45644f16d99ee3826887031d4bdd9d7e6ac6bc59d79083f202986f",680486L,"com.gtdial.theme14","0312202614"),
+        new BundledDynamicDial.PackageVariant("theme-15","original","dynamic_dials/theme-15/face.dial","3f7b50ce77cc06ac544af4d4cdce745cf8b02f3479262fc0b64a1d5578d1d188",610471L,"com.gtdial.theme15","0312202615"),
+        };
+        for(BundledDynamicDial.PackageVariant variant:prior)variants.put(key(variant.faceId,variant.paletteId),variant);
+        return Collections.unmodifiableMap(variants);
+    }
+    // Retain exact 1.0.15 receipts for safe ownership checks and replacement.
+    private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_THEME_COLORS=historicalThemeColors();
+    private static Map<String,BundledDynamicDial.PackageVariant> historicalThemeColors(){
+        Map<String,BundledDynamicDial.PackageVariant> variants=new LinkedHashMap<>();
+        BundledDynamicDial.PackageVariant[] prior={
+        new BundledDynamicDial.PackageVariant("theme-01","original","dynamic_dials/theme-01/face.dial","9cd80b21196dcedc1fa3539447262f60f858a347dd967de675cedbc6851cdec0",596207L,"com.gtdial.theme01","2026120301"),
+        new BundledDynamicDial.PackageVariant("theme-02","original","dynamic_dials/theme-02/face.dial","eae206290dc8419fb6c6ac3c744d5333ca6e3a30543760423a22a21e4d4a2ce8",661605L,"com.gtdial.theme02","2026120302"),
+        new BundledDynamicDial.PackageVariant("theme-03","original","dynamic_dials/theme-03/face.dial","e52635bc86a1c3e220cb479f58156e2de5dc6b09fd29604d0e153799d14fec28",657729L,"com.gtdial.theme03","2026120303"),
+        new BundledDynamicDial.PackageVariant("theme-04","original","dynamic_dials/theme-04/face.dial","4571be4612b670b160ced46cda58b945fa81142faf1ea2072d16c28e02df5e32",688567L,"com.gtdial.theme04","2026120304"),
+        new BundledDynamicDial.PackageVariant("theme-05","original","dynamic_dials/theme-05/face.dial","a327df8fb13d18195d205cef5470140846889cbb08fd72929a982a7015d8d843",744710L,"com.gtdial.theme05","2026120305"),
+        new BundledDynamicDial.PackageVariant("theme-06","original","dynamic_dials/theme-06/face.dial","4dbedc2129e9e1747fe0b1026ee14bebaebfc0763dacd0329ed1ddaa6ea8dcde",665496L,"com.gtdial.theme06","2026120306"),
+        new BundledDynamicDial.PackageVariant("theme-07","original","dynamic_dials/theme-07/face.dial","a1830c1d939bdc93517c50e817564a6cec24260a59fe3997ff4803f1c865f0c2",575074L,"com.gtdial.theme07","2026120307"),
+        new BundledDynamicDial.PackageVariant("theme-08","original","dynamic_dials/theme-08/face.dial","0969dc47739e99fecf3d3aa2ae202cbd81c79461725b24170b93fa2667004e02",618505L,"com.gtdial.theme08","2026120308"),
+        new BundledDynamicDial.PackageVariant("theme-09","original","dynamic_dials/theme-09/face.dial","af9d4b0a8aafe33f32f1053ef0d661dd7d4debf59f21fc47f49e763d2b2be063",486819L,"com.gtdial.theme09","2026120309"),
+        new BundledDynamicDial.PackageVariant("theme-10","original","dynamic_dials/theme-10/face.dial","811af93443a533b21abee71ed52f081c6702ce0b3caf5bcfa723ea39d57c43a6",671821L,"com.gtdial.theme10","2026120310"),
+        new BundledDynamicDial.PackageVariant("theme-11","original","dynamic_dials/theme-11/face.dial","e3eb21a694b39e2d051abd3ecd26bc92fe7cb449da35977aa4432256d7f9c201",560566L,"com.gtdial.theme11","2026120311"),
+        new BundledDynamicDial.PackageVariant("theme-12","original","dynamic_dials/theme-12/face.dial","7f93f6ce881ef0feb6867c89e60252809edb3fb5b6bdc0ae90aa5354fae43a58",467054L,"com.gtdial.theme12","2026120312"),
+        new BundledDynamicDial.PackageVariant("theme-13","original","dynamic_dials/theme-13/face.dial","1e89671785c269569907cedc2a14c3db675a94114b54bfc370ff0f4e8451349d",664408L,"com.gtdial.theme13","2026120313"),
+        new BundledDynamicDial.PackageVariant("theme-14","original","dynamic_dials/theme-14/face.dial","e918ae990fe045ba0361d8b836f26e492b1890c43015f49cd4ab6bbe653efb77",680486L,"com.gtdial.theme14","2026120314"),
+        new BundledDynamicDial.PackageVariant("theme-15","original","dynamic_dials/theme-15/face.dial","c07f97191a8c492776775004d1d5b303110a02608aa63a856d3746d0283d5c55",610471L,"com.gtdial.theme15","2026120315"),
+        };
+        for(BundledDynamicDial.PackageVariant variant:prior)variants.put(key(variant.faceId,variant.paletteId),variant);
+        return Collections.unmodifiableMap(variants);
+    }
     private static final Map<String,BundledDynamicDial.PackageVariant> HISTORICAL_V11=historicalV11();
     private static Map<String,BundledDynamicDial.PackageVariant> historicalV11(){Map<String,BundledDynamicDial.PackageVariant> m=new LinkedHashMap<>();BundledDynamicDial.PackageVariant[] all={
 new BundledDynamicDial.PackageVariant("bitax","amber","dynamic_dials/previous-v11/bitax/amber.dial","5aea65c92bbcaa56f78d49771a04a10d3433afb4da674ceb82520c3b342e2dfb",475847L,"com.gtdial.nixiecore","2309202602"),
@@ -146,7 +194,7 @@ new BundledDynamicDial.PackageVariant("bitax","ice","dynamic_dials/previous-v11/
 new BundledDynamicDial.PackageVariant("bitax","green","dynamic_dials/previous-v11/bitax/green.dial","1a14dac44a1f3ebe3bc2355520d985972b44968ac5ee76cedd2e4432198b4e0e",475851L,"com.gtdial.nx.green","2309202613")
 };for(BundledDynamicDial.PackageVariant v:all)m.put(key(v.faceId,v.paletteId),v);return Collections.unmodifiableMap(m);}
 
-    private static BundledDynamicDial.PackageVariant matchingHistoricalVariant(String faceId,String paletteId,String internalId,String alias,long size,String sha){for(Map<String,BundledDynamicDial.PackageVariant> history:java.util.Arrays.asList(HISTORICAL_DIAL_LAB,HISTORICAL_DIAL_LAB_V4,HISTORICAL_V5,HISTORICAL_V6,HISTORICAL_V7,HISTORICAL_V8,HISTORICAL_V9,HISTORICAL_V10,HISTORICAL_V11)){BundledDynamicDial.PackageVariant v=history.get(key(faceId,paletteId));if(matches(v,internalId,alias,size,sha))return v;}return null;}
+    private static BundledDynamicDial.PackageVariant matchingHistoricalVariant(String faceId,String paletteId,String internalId,String alias,long size,String sha){for(Map<String,BundledDynamicDial.PackageVariant> history:java.util.Arrays.asList(HISTORICAL_DIAL_LAB,HISTORICAL_DIAL_LAB_V4,HISTORICAL_V5,HISTORICAL_V6,HISTORICAL_V7,HISTORICAL_V8,HISTORICAL_V9,HISTORICAL_V10,HISTORICAL_V11,HISTORICAL_THEMES,HISTORICAL_THEME_COLORS)){BundledDynamicDial.PackageVariant v=history.get(key(faceId,paletteId));if(matches(v,internalId,alias,size,sha))return v;}return null;}
     private static boolean matches(BundledDynamicDial.PackageVariant v,String internalId,String alias,long size,String sha){return v!=null&&v.internalPackageId.equals(internalId)&&v.alias.equals(alias)&&v.packageSize==size&&v.packageSha256.equalsIgnoreCase(sha);}
     private static Map<String,BundledDynamicDial.PackageVariant> historicalDialLab(){Map<String,BundledDynamicDial.PackageVariant> m=new LinkedHashMap<>();BundledDynamicDial.PackageVariant[] all={
         new BundledDynamicDial.PackageVariant("pipboy3000","phosphor","dynamic_dials/previous/pipboy3000/phosphor.dial","6d519314696b31d2714886ec5ee8271f9ebf82c131d0670112e3f71514f0d58d",807083L,"com.gtdial.dl3000","2309202601"),
@@ -220,6 +268,21 @@ new BundledDynamicDial.PackageVariant("bitax","green","dynamic_dials/previous-v1
     };for(BundledDynamicDial.PackageVariant v:all)if(m.put(key(v.faceId,v.paletteId),v)!=null)throw new IllegalStateException("Duplicate historical variant");return Collections.unmodifiableMap(m);}
 
     private static Map<String,BundledDynamicDial.PackageVariant> compiledVariants(){Map<String,BundledDynamicDial.PackageVariant> m=new LinkedHashMap<>();BundledDynamicDial.PackageVariant[] all={
+        new BundledDynamicDial.PackageVariant("theme-01","original","dynamic_dials/theme-01/face.dial","b6f724cfcd442e138f0decd910e14308dfa5453e27c940fc4142198c73ca8943",597127L,"com.gtdial.theme01","2026120401"),
+        new BundledDynamicDial.PackageVariant("theme-02","original","dynamic_dials/theme-02/face.dial","e622adab92cbfda66228bba33570b06345dcf7912fa8a6db43801831cad2715c",662275L,"com.gtdial.theme02","2026120402"),
+        new BundledDynamicDial.PackageVariant("theme-03","original","dynamic_dials/theme-03/face.dial","af675fc5becafc7eb4d612c58b45e2af30b655b7b1cb54715b137acc204f69ce",637981L,"com.gtdial.theme03","2026120403"),
+        new BundledDynamicDial.PackageVariant("theme-04","original","dynamic_dials/theme-04/face.dial","dfaaa46ac836e6604b1bed0f274296d0386e0934bad22101893d81f1f2b7c9f9",688928L,"com.gtdial.theme04","2026120404"),
+        new BundledDynamicDial.PackageVariant("theme-05","original","dynamic_dials/theme-05/face.dial","57f89a53c2208b9760e3b5a0e91baa32f49549144da91dc386e4d989c04fba26",745638L,"com.gtdial.theme05","2026120405"),
+        new BundledDynamicDial.PackageVariant("theme-06","original","dynamic_dials/theme-06/face.dial","6ad5cead48a159f23e5eaed1b19a8d44f1cbd03f7aaa4d9127fc9b9b5468009b",666412L,"com.gtdial.theme06","2026120406"),
+        new BundledDynamicDial.PackageVariant("theme-07","original","dynamic_dials/theme-07/face.dial","4db5bbb7e6d944fbc8c925d8b5501f4398ca2c292629a82aadb37e192461e8af",575327L,"com.gtdial.theme07","2026120407"),
+        new BundledDynamicDial.PackageVariant("theme-08","original","dynamic_dials/theme-08/face.dial","1f431455d5b599c0c6371dd0110378a955514567314a9aaef6d99b7bde3119bf",618505L,"com.gtdial.theme08","2026120408"),
+        new BundledDynamicDial.PackageVariant("theme-09","original","dynamic_dials/theme-09/face.dial","76a8ee08c7665924066d5ce622d4081c5428b0d03f5c4d838c5d7ba6d3cce69f",489185L,"com.gtdial.theme09","2026120409"),
+        new BundledDynamicDial.PackageVariant("theme-10","original","dynamic_dials/theme-10/face.dial","1d9ad0473564fda141c0b0e22dafee0b4e39156c6f04b60547d1fb0dcfc89e5b",672725L,"com.gtdial.theme10","2026120410"),
+        new BundledDynamicDial.PackageVariant("theme-11","original","dynamic_dials/theme-11/face.dial","7b3a592d114eb5e0381e1b5b11202345802fa78536817cacadf0fcf7d6b6aa47",561482L,"com.gtdial.theme11","2026120411"),
+        new BundledDynamicDial.PackageVariant("theme-12","original","dynamic_dials/theme-12/face.dial","7b3f1c006734dab7fc79975c89d103c1a7f0e5324b3e465e08cac89ce99e0ec6",469404L,"com.gtdial.theme12","2026120412"),
+        new BundledDynamicDial.PackageVariant("theme-13","original","dynamic_dials/theme-13/face.dial","7db389b46f63e536a9ae718f2b88389cbbaa34dc0007180b32eaa69e60bff020",664480L,"com.gtdial.theme13","2026120413"),
+        new BundledDynamicDial.PackageVariant("theme-14","original","dynamic_dials/theme-14/face.dial","0cbd242e4d3ac5822d2d625fd8db33f0ec0ef54b3780f673bc9b67e484d03ac8",681382L,"com.gtdial.theme14","2026120414"),
+        new BundledDynamicDial.PackageVariant("theme-15","original","dynamic_dials/theme-15/face.dial","db189302dd0041b197af853bef2870dfc918ea24c0cf54fb73bc7ae971eaabcf",611198L,"com.gtdial.theme15","2026120415"),
         new BundledDynamicDial.PackageVariant("pipwalk","phosphor","dynamic_dials/pipwalk/phosphor/face.dial","b377bd80b2cbbd509c4737d53cf04e7b16086b1b03cbb4ae11de4859cbd3331e",548447L,"com.gtdial.pip.walk.phosphor","1010202601"),
         new BundledDynamicDial.PackageVariant("pipwalk","amber","dynamic_dials/pipwalk/amber/face.dial","dc9bed2ff8076bfa4ef8a2c05fdbba717fd03ee98051c36f18a51f4bc1233a44",548577L,"com.gtdial.pip.walk.amber","1010202602"),
         new BundledDynamicDial.PackageVariant("pipwalk","cyan","dynamic_dials/pipwalk/cyan/face.dial","0341817554f8080cf3a466e81aeefeb160d633599a1fdadc01196f05b52bb2f2",548575L,"com.gtdial.pip.walk.cyan","1010202603"),

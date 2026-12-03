@@ -29,7 +29,7 @@ final class MetNoWeatherProvider {
             if(!"https".equals(url.getProtocol())||!"api.met.no".equals(url.getHost())||url.getPort()!=-1&&url.getPort()!=443)throw new IOException("MET redirect target");
             if(android.os.SystemClock.elapsedRealtime()>=deadline)throw new IOException("MET deadline");
             HttpURLConnection connection=(HttpURLConnection)url.openConnection();int remaining=(int)Math.max(1,deadline-android.os.SystemClock.elapsedRealtime());connection.setConnectTimeout(remaining);connection.setReadTimeout(remaining);connection.setInstanceFollowRedirects(false);
-            connection.setRequestProperty("User-Agent","Chasovoy/"+BuildConfig.VERSION_NAME+" (TECNO Watch GT companion)");connection.setRequestProperty("Accept-Encoding","gzip");
+            connection.setRequestProperty("User-Agent","Chasovoy/"+BuildConfig.VERSION_NAME+" (TECNO Watch GT / Neo companion)");connection.setRequestProperty("Accept-Encoding","gzip");
             if(cached!=null&&!cached.getString("lastModified").isEmpty())connection.setRequestProperty("If-Modified-Since",cached.getString("lastModified"));
             try{
                 int code=connection.getResponseCode();if(android.os.SystemClock.elapsedRealtime()>deadline)throw new IOException("MET deadline");

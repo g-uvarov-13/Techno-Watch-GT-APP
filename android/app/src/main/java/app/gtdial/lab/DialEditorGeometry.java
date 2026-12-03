@@ -10,7 +10,7 @@ final class DialEditorGeometry {
     static boolean joinedTime(DialProject project){
         DialProject.Element hour=find(project,"HOUR"),minute=find(project,"MIN");
         return hour!=null&&minute!=null&&minute.x==hour.x+hour.width+TIME_GAP
-            &&minute.y==hour.y&&minute.argb==hour.argb;
+            &&minute.y==hour.y&&minute.argb==hour.argb&&minute.fontPixels==hour.fontPixels;
     }
     static boolean timeNode(String id){return "HOUR".equals(id)||"MIN".equals(id);}
     static DialProject.Element bounds(DialProject project,String id){
