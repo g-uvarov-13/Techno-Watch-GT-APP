@@ -2,3 +2,4 @@
 e145db3b1728b451b584e4f5b7975ab1265a8c437a5d75b2feed661a08d5a854  Chasovoy-1.0.1-release.apk
 a8de381b3d5e64ddcc84c56151f06f470fd9cae41a6ea70ad96d0a0115b064d4  Chasovoy-1.0.2-release.apk
 220a152fc19ceb29b4bf788399d870cc6ca1c217e42dabf109c319c04de9bcd0  Chasovoy-1.1.0-release.apk
+8962389876f9e86174febe324ef24c6ee8703aed3f85cfd5d2196a191ed8af61  Chasovoy-1.1.1-release.apk

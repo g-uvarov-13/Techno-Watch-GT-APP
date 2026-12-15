@@ -11,18 +11,18 @@
   },
   {
     "path": "ASSET_MANIFEST.json",
-    "size": 75647,
-    "sha256": "5be54adbf04a8da389d2dd295dde6b699bdc7df732697fa6cd102eae4b4021e9"
+    "size": 78797,
+    "sha256": "cc3c7fdd1484ea72a2ddfd3b3761a1db49bc05d3164894797bbff339ef4e3af3"
   },
   {
     "path": "BUILDING.md",
     "size": 13270,
-    "sha256": "f08d61847ab220865d6fa090df509d6ae8a1cf55b18cb749bb3656e04f8037ae"
+    "sha256": "dba0bbee25d9a7b97d219d302c3bd8ec4ae2ccb292437cebb7358d74a00a3217"
   },
   {
     "path": "CHANGELOG.md",
-    "size": 10316,
-    "sha256": "6667a4a4cc1b73d0c1c08bca4b7e806eba1d8e16615716626cd9633d38765f54"
+    "size": 11449,
+    "sha256": "9ae196bd59409cde891d0f3dafa0bc58fa8378b1053d18e96a44108cba705719"
   },
   {
     "path": "CONTRIBUTING.md",
@@ -32,12 +32,12 @@
   {
     "path": "DEVELOPER_GUIDE.md",
     "size": 35571,
-    "sha256": "77ccb6ad53901f9c3c51ceb8b1e65b9fd9d337d8634b0459abd9a87ee291ba7e"
+    "sha256": "9c6127fdba476b07b4957cf0e030cfe25fb4a62364adc4a2aed694bffd821fed"
   },
   {
     "path": "KNOWN_LIMITATIONS.md",
-    "size": 9969,
-    "sha256": "73cb14ede636ab7556dfba0e793a147b9903d70addeaa350663fdfea7079d962"
+    "size": 9958,
+    "sha256": "081f2bce5477e3fb59abbdb2006b6763f0f075f1bc0d12adce9089647456c0a1"
   },
   {
     "path": "LICENSE",
@@ -52,12 +52,12 @@
   {
     "path": "PRIVACY.md",
     "size": 15139,
-    "sha256": "690dbca565cf56cb9c241d4592605b2d70a42843740934549e106fbf758b40ed"
+    "sha256": "96eb98dfae19bf146db9ccb5165d311df703c0318ec1fea576a7a5691d909cd5"
   },
   {
     "path": "README.md",
-    "size": 6395,
-    "sha256": "d3be386e18a16320c4be27d9cc0e6f137dba0d37169e51d8e3f58f7e5cc806be"
+    "size": 6266,
+    "sha256": "ac96e32637cf3f0c588dcb9a8369dd925e02a55762a062bee0225fdb30dda04b"
   },
   {
     "path": "SOURCE_ASSETS_MANIFEST.json",
@@ -66,13 +66,13 @@
   },
   {
     "path": "THIRD_PARTY_NOTICES.md",
-    "size": 3994,
-    "sha256": "f9df44ade0b3d17212a9221958a18f52fb75c2d14d428dc19143565abd772fe2"
+    "size": 4366,
+    "sha256": "384f862702c9b819c7045642fd71e21fc05741137fb28e3cb028815fefdcb477"
   },
   {
     "path": "USER_GUIDE.md",
     "size": 30382,
-    "sha256": "66b0b1f86af421d6349e712408aa162592c16eca9abc47d9a48b6041cd611867"
+    "sha256": "79b972e20af3524a0049b53af24fa00d0b0375b4ed811be3d1d9462d4f0aaad0"
   },
   {
     "path": "WATCHFACE_AUTHORING.md",
@@ -87,12 +87,12 @@
   {
     "path": "android/README.md",
     "size": 314,
-    "sha256": "68f0a5e5eea360ac3cbb265cd55368d5a45ab64ab44d07578b56629eadca10f1"
+    "sha256": "f5b45f6c812d2928faeb2c755e2e78322f5afcdd628d66f1c9b9f83d45f645d4"
   },
   {
     "path": "android/app/build.gradle.kts",
     "size": 2319,
-    "sha256": "777ec8cd292d580ac4daa917c01d9a57cf9aa6a359dd15bffe5b6d65f75b218c"
+    "sha256": "fe7093235c549656728509d078691823067bf378cb31c0bdf289470d0e0d5ce5"
   },
   {
     "path": "android/app/src/main/AndroidManifest.xml",
@@ -186,8 +186,8 @@
   },
   {
     "path": "android/app/src/main/assets/dynamic_dials/catalog.json",
-    "size": 43094,
-    "sha256": "4ed53b0ff63b5156a42cf21e073c9f48556d1d0fa4435cf87162697efc2253e5"
+    "size": 46063,
+    "sha256": "7aea49caef24ea3de243067e3768a9097d8a3f9dd352efae962937394125f84e"
   },
   {
     "path": "android/app/src/main/assets/dynamic_dials/dial3000/amber/face.dial",
@@ -326,8 +326,8 @@
   },
   {
     "path": "android/app/src/main/assets/dynamic_dials/offline-package-registry.json",
-    "size": 33418,
-    "sha256": "b62fca9b8effe36be896ac0a78b62837c8d10105c31a1c8be931eb4c10824a4e"
+    "size": 34726,
+    "sha256": "70e91f28e385eef4667af94cb41c1937eaad2074f97d1fafe42979573bc320f9"
   },
   {
     "path": "android/app/src/main/assets/dynamic_dials/pipauto/amber/face.dial",
@@ -1410,6 +1410,66 @@
     "sha256": "9e4c1cae5d78bf49d228e018cf1fa7df225e2a9a855ef4003e8479a8d996e2c1"
   },
   {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-16/face.dial",
+    "size": 487090,
+    "sha256": "83c7568f6902796149f0db26868444792ba4ec1070f358dd9abfcf96f73affdf"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-16/preview.png",
+    "size": 101098,
+    "sha256": "2f445858415d4ec63d4b1e102b366a16095461cd6694d18edf64d90240f9afec"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-16/render-spec.json",
+    "size": 739,
+    "sha256": "4848e19ec9a9bde6717e5edbe9dd10a3f567612e21231f44eb1e896349a6c7c0"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-17/face.dial",
+    "size": 740877,
+    "sha256": "28da4306bd169dbb68e0b8171b951e3583bb724b616b697d19ab32c0d2f98d60"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-17/preview.png",
+    "size": 42979,
+    "sha256": "95eda3e0e553f8637cdd4ef218c0fd25b6ca40ae2170dd4bd047e78bbb7991ef"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-17/render-spec.json",
+    "size": 739,
+    "sha256": "93be141f36938c6967481767c48440c9410e7574d6633f71d4fb496410387cbb"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-18/face.dial",
+    "size": 717277,
+    "sha256": "42c39dd8ed67f065c5d0dabf48bca70a324f6a802e5abc2b00ef07a9786d21e8"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-18/preview.png",
+    "size": 74180,
+    "sha256": "96ec1aa81f35ee21a58c536e2c2a6c97ae4a2339a7c35aca53be0656b73a7d96"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-18/render-spec.json",
+    "size": 569,
+    "sha256": "d521cb0f3b34bb33d2604cdd8d889ba0f8999cbd39683531d0fb2e0f66727e6c"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-19/face.dial",
+    "size": 794723,
+    "sha256": "a06e27f074aab83ddfdf1119139d2d60a4d6c14b2d43100658936eb22c048a6d"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-19/preview.png",
+    "size": 152331,
+    "sha256": "db7e4910bd1dbb1682f1cb24979a5e65e2e96debcda70457a02a11f750d19a80"
+  },
+  {
+    "path": "android/app/src/main/assets/dynamic_dials/theme-19/render-spec.json",
+    "size": 652,
+    "sha256": "671552450f265a6b3749fd8bb77e2645ca3ac7ff93346c228a75e41a85039d51"
+  },
+  {
     "path": "android/app/src/main/assets/exercise_illustrations/atlas-0.png",
     "size": 2076856,
     "sha256": "d2fea6ed1381a7a8b4e12fd97cb521a608099964247def7e202c8e4aca55e85f"
@@ -1521,8 +1581,8 @@
   },
   {
     "path": "android/app/src/main/assets/neo_dials/catalog.json",
-    "size": 41727,
-    "sha256": "1f1e73b8fcc23c595d5088c3ba3983d945da6c62b009685c66bced8a43495c97"
+    "size": 44168,
+    "sha256": "4168de3284c3bf0cbf2a2b401de687e9ba16151c6aeee677fa75736f97ba10ed"
   },
   {
     "path": "android/app/src/main/assets/neo_dials/dial3000walk/amber/face.bin",
@@ -2415,6 +2475,46 @@
     "sha256": "1f64b6cb8e59b6fe7ce9765a501bfca91ad13f730442e22ed157dffa09a2236e"
   },
   {
+    "path": "android/app/src/main/assets/neo_dials/theme-16/face.bin",
+    "size": 314192,
+    "sha256": "80e2c59bbd40db3f91ceac175e0a9fda101dc1b8b1697aee8523168e5284f106"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-16/preview.png",
+    "size": 78329,
+    "sha256": "adf8cb69b4e08e3650ed1636663fede4171ac583545e14de69e650340847c851"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-17/face.bin",
+    "size": 279308,
+    "sha256": "eaec3b5195e8e85097ac837d868a54c53e70f254f99af095a1369802aa26339e"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-17/preview.png",
+    "size": 42276,
+    "sha256": "8d65fb1fbf87665730b100b2e70e48566ed33a03ac2c93759414f0c88d79bd65"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-18/face.bin",
+    "size": 333704,
+    "sha256": "0bd3d3b878b56568910013911f6f26262610399ca6e6c4812b7b6777483ced92"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-18/preview.png",
+    "size": 60253,
+    "sha256": "66db79c039a3e0ca26f927c606928e4c85b6bdbf7689e46856fd5c92664e4b31"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-19/face.bin",
+    "size": 615116,
+    "sha256": "50394d2c8f89824fafb3b8341a7c6a9fbfdecefa479d73548094a5cf56cbd702"
+  },
+  {
+    "path": "android/app/src/main/assets/neo_dials/theme-19/preview.png",
+    "size": 44087,
+    "sha256": "6f90dc82559743b681906c3e62f32cb35bc348e947edf4e201d43ff3f781477e"
+  },
+  {
     "path": "android/app/src/main/java/app/gtdial/lab/ActivityHistoryChartView.java",
     "size": 4449,
     "sha256": "a475110df1fd971d65915ff27a2a78243af15f52e170723c86f58de0d06fbefd"
@@ -2521,8 +2621,8 @@
   },
   {
     "path": "android/app/src/main/java/app/gtdial/lab/BundledDynamicDialRepository.java",
-    "size": 60659,
-    "sha256": "a6f34ed08f919f8e2976bfe107cccd03467e018b6f9ff6f4de360e1150865b1f"
+    "size": 61515,
+    "sha256": "d3e30f31e326b741a2173da8445f10db4619969c06e5ce9c36394d0b2b23ea53"
   },
   {
     "path": "android/app/src/main/java/app/gtdial/lab/CompiledDialArtifactStore.java",
@@ -2576,8 +2676,8 @@
   },
   {
     "path": "android/app/src/main/java/app/gtdial/lab/DialCaptionRenderer.java",
-    "size": 5247,
-    "sha256": "6a2d8f2d7e2cd8cdb954adf5c48ebb1cccf224d52d271c0293b7c768227f3f85"
+    "size": 5407,
+    "sha256": "8cf79d093100cd0cbf2aebe635e7d82429a01bbc14141837284645a3092bc82f"
   },
   {
     "path": "android/app/src/main/java/app/gtdial/lab/DialEditorController.java",
@@ -2812,7 +2912,7 @@
   {
     "path": "android/app/src/main/java/app/gtdial/lab/NeoDialRepository.java",
     "size": 6535,
-    "sha256": "2441b46d3d5c31a8a0647328fad1ea57e13fca65be6782521ed3d400bbc2f7c0"
+    "sha256": "675859f2dcba48109b3e86b733c59d5e6f5ab939299a9e7a48c4961afdb4e912"
   },
   {
     "path": "android/app/src/main/java/app/gtdial/lab/NeoEditorBinaryCodec.java",
@@ -3240,6 +3340,11 @@
     "sha256": "ca8521d956e54ba1a0618e2b7576eaea935be04603ea92ddbb3e8737b121e1a8"
   },
   {
+    "path": "android/app/src/test/java/app/gtdial/lab/CommunityDialTest.java",
+    "size": 1494,
+    "sha256": "03cd125951a185a8809f9458f9d981ea497b8af99f6daecb45e006f381a88ffc"
+  },
+  {
     "path": "android/app/src/test/java/app/gtdial/lab/ConnectionSnapshotTest.java",
     "size": 1212,
     "sha256": "c27921950101bc9cbe0ac91f7a3b9703b80eab148dce3504294bd708106136da"
@@ -3566,8 +3671,8 @@
   },
   {
     "path": "docs/NEO_WATCHFACE_GUIDE.md",
-    "size": 11033,
-    "sha256": "bb1df7855f588442598f71f610cc29c89ca4e0a5ed042e35fd1157fcb8e5b539"
+    "size": 11955,
+    "sha256": "9fce2726e8c3bbbcb9b79496083256137401b2ef30ccf992b3835bc2436f82ad"
   },
   {
     "path": "docs/images/user-guide/editor-add-field.png",
@@ -3615,9 +3720,14 @@
     "sha256": "220a152fc19ceb29b4bf788399d870cc6ca1c217e42dabf109c319c04de9bcd0"
   },
   {
+    "path": "releases/Chasovoy-1.1.1-release.apk",
+    "size": 54599785,
+    "sha256": "8962389876f9e86174febe324ef24c6ee8703aed3f85cfd5d2196a191ed8af61"
+  },
+  {
     "path": "releases/SHA256SUMS.txt",
-    "size": 372,
-    "sha256": "5d2a4adb4eb2e417b01de76dd57c7e2a67d4122e212d79003ad852f21c6f2c91"
+    "size": 465,
+    "sha256": "322e7955cd78bbc8279f8d3faeb2db4dad19ae2bacc23a9ae2c3427651ea3ce1"
   },
   {
     "path": "source-assets/work/dial3000-animation/cadence-20261010/main.js",
@@ -4597,7 +4707,7 @@
   {
     "path": "tools/README.md",
     "size": 1841,
-    "sha256": "c53fd777cac856ef360aa430b7962d6a57762c84a153ab822057a24e1a8849d1"
+    "sha256": "41ee39dfbf3cf0592651f591aadac478a20ee1f694171a95b265ec53c6fcfd0a"
   },
   {
     "path": "tools/analyze_dial_features.py",
@@ -4917,7 +5027,7 @@
   {
     "path": "tools/verify_public_assets.py",
     "size": 10891,
-    "sha256": "055664cf69391bc9bd6d4a5c639d835954e476d84bc20c6826ea1dc42ee01678"
+    "sha256": "e0a66b15ead893aac085533ed1ea0f168baad64547ce3f0cb2313e7d8c3c8c60"
   },
   {
     "path": "tools/verify_qc176_palette_variant.py",

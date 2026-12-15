@@ -1587,6 +1587,119 @@
           }
         }
       ]
+    },
+    {
+      "id": "theme-16",
+      "name": "16 · Dim X Watch 2",
+      "previewAsset": "dynamic_dials/theme-16/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-16/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "battery",
+        "heartRate",
+        "steps"
+      ],
+      "verificationScope": "offline-structure-2026-12-15",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFF5F4EC",
+            "secondary": "#FFF5F4EC",
+            "accent": "#FFF5F4EC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-17",
+      "name": "17 · Deep",
+      "previewAsset": "dynamic_dials/theme-17/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-17/render-spec.json",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-15",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FF10DDE1",
+            "secondary": "#FF10DDE1",
+            "accent": "#FF10DDE1",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-18",
+      "name": "18 · Standart 02",
+      "previewAsset": "dynamic_dials/theme-18/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-18/render-spec.json",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "battery"
+      ],
+      "verificationScope": "offline-structure-2026-12-15",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FF14F2FC",
+            "secondary": "#FF14F2FC",
+            "accent": "#FF14F2FC",
+            "muted": "#FF747474"
+          }
+        }
+      ]
+    },
+    {
+      "id": "theme-19",
+      "name": "19 · Protocol",
+      "previewAsset": "dynamic_dials/theme-19/preview.png",
+      "renderSpecAsset": "dynamic_dials/theme-19/render-spec.json",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "battery",
+        "steps"
+      ],
+      "verificationScope": "offline-structure-2026-12-15",
+      "defaultPaletteId": "original",
+      "palettes": [
+        {
+          "id": "original",
+          "name": "Original",
+          "colors": {
+            "background": "#FF000000",
+            "primary": "#FFFF471D",
+            "secondary": "#FFFF471D",
+            "accent": "#FFFF471D",
+            "muted": "#FF747474"
+          }
+        }
+      ]
     }
   ]
 }

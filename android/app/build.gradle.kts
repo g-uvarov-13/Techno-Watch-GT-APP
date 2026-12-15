@@ -29,8 +29,8 @@ android {
         applicationId = "app.gtdial.lab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 119
-        versionName = "1.1.0"
+        versionCode = 120
+        versionName = "1.1.1"
     }
 
     androidResources {

@@ -16,7 +16,7 @@ import java.util.List;
 
 /** Main catalog for the known Neo BIN family; the manifest itself is a compiled write allow-list. */
 final class NeoDialRepository {
-    private static final String CATALOG_SHA256 = "1f1e73b8fcc23c595d5088c3ba3983d945da6c62b009685c66bced8a43495c97";
+    private static final String CATALOG_SHA256 = "4168de3284c3bf0cbf2a2b401de687e9ba16151c6aeee677fa75736f97ba10ed";
     static final class Item {
         final String id, name, defaultPaletteId;
         final String[] displayFields;
@@ -46,7 +46,7 @@ final class NeoDialRepository {
                     || root.getInt("template")!=146 || root.getInt("fileApi")!=35 || root.getInt("fileFeature")!=1
                     || root.getInt("width")!=466 || root.getInt("height")!=466)throw new IOException("Neo catalog family mismatch");
             JSONArray source=root.getJSONArray("items");
-            if(source.length()<1 || source.length()>32)throw new IOException("Neo catalog size");
+            if(source.length()<1 || source.length()>34)throw new IOException("Neo catalog size");
             ArrayList<Item> parsed=new ArrayList<>(); HashSet<String> ids=new HashSet<>(),keys=new HashSet<>();
             for(int i=0;i<source.length();i++) {
                 JSONObject item=source.getJSONObject(i); String id=item.getString("id"),name=item.getString("name"),def=item.getString("defaultPaletteId");

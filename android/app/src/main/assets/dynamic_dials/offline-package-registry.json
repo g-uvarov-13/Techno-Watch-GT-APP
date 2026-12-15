@@ -854,6 +854,42 @@
       "packageSize": 611198,
       "internalPackageId": "com.gtdial.theme15",
       "alias": "2026120415"
+    },
+    {
+      "faceId": "theme-16",
+      "paletteId": "original",
+      "packageAsset": "dynamic_dials/theme-16/face.dial",
+      "packageSha256": "83c7568f6902796149f0db26868444792ba4ec1070f358dd9abfcf96f73affdf",
+      "packageSize": 487090,
+      "internalPackageId": "com.gtdial.theme16",
+      "alias": "2026120416"
+    },
+    {
+      "faceId": "theme-17",
+      "paletteId": "original",
+      "packageAsset": "dynamic_dials/theme-17/face.dial",
+      "packageSha256": "28da4306bd169dbb68e0b8171b951e3583bb724b616b697d19ab32c0d2f98d60",
+      "packageSize": 740877,
+      "internalPackageId": "com.gtdial.theme17",
+      "alias": "2026120417"
+    },
+    {
+      "faceId": "theme-18",
+      "paletteId": "original",
+      "packageAsset": "dynamic_dials/theme-18/face.dial",
+      "packageSha256": "42c39dd8ed67f065c5d0dabf48bca70a324f6a802e5abc2b00ef07a9786d21e8",
+      "packageSize": 717277,
+      "internalPackageId": "com.gtdial.theme18",
+      "alias": "2026120418"
+    },
+    {
+      "faceId": "theme-19",
+      "paletteId": "original",
+      "packageAsset": "dynamic_dials/theme-19/face.dial",
+      "packageSha256": "a06e27f074aab83ddfdf1119139d2d60a4d6c14b2d43100658936eb22c048a6d",
+      "packageSize": 794723,
+      "internalPackageId": "com.gtdial.theme19",
+      "alias": "2026120419"
     }
   ]
 }

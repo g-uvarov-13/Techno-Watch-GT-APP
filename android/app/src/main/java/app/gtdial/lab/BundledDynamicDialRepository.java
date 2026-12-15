@@ -16,7 +16,7 @@ import java.util.Map;
 /** Loads the presentation catalog, while package writes use a separate compiled allow-list. */
 public final class BundledDynamicDialRepository {
     interface CoordinateLogger { void log(String line); }
-    private static final String REGISTRY_SHA256="b62fca9b8effe36be896ac0a78b62837c8d10105c31a1c8be931eb4c10824a4e";
+    private static final String REGISTRY_SHA256="70e91f28e385eef4667af94cb41c1937eaad2074f97d1fafe42979573bc320f9";
     private static final String SHARED_COORDINATES_SHA256="426704a20a68e3973cd02f0f3aa748679a54447756c2090208a4efbae68d8bf7";
     private static final String LEGACY_SHA256="928f548c744539c751f20c2d11771f21c052923beab258056d3f6ff21f219e3e";
     private static final String LEGACY_BASE_SHA256="dfaac700817e3d363c7a03e8f6b053c1e7daf8b869e2a6c800fdcd782123edad";
@@ -31,11 +31,11 @@ public final class BundledDynamicDialRepository {
             verifyRegistryAsset();
             JSONObject root=new JSONObject(new String(read(context,"dynamic_dials/catalog.json"),java.nio.charset.StandardCharsets.UTF_8));
             if(root.getInt("schemaVersion")!=2)throw new IOException("Unsupported bundled catalog");
-            JSONArray source=root.optJSONArray("items");if(source==null||source.length()!=29)throw new IOException("Invalid bundled catalog items");
+            JSONArray source=root.optJSONArray("items");if(source==null||source.length()!=33)throw new IOException("Invalid bundled catalog items");
             java.util.ArrayList<BundledDynamicDial> parsed=new java.util.ArrayList<>();java.util.HashSet<String> faceIds=new java.util.HashSet<>();
             for(int i=0;i<source.length();i++){
                 JSONObject item=source.getJSONObject(i);String id=item.getString("id");if(!faceIds.add(id))throw new IOException("Duplicate bundled dial id");
-                JSONArray rawPalettes=item.getJSONArray("palettes");boolean singlePalette="base3000".equals(id)||id.matches("theme-(0[1-9]|1[0-5])");int expectedPalettes=singlePalette?1:6;if(rawPalettes.length()!=expectedPalettes)throw new IOException("Invalid dial palettes");
+                JSONArray rawPalettes=item.getJSONArray("palettes");boolean singlePalette="base3000".equals(id)||id.matches("theme-(0[1-9]|1[0-9])");int expectedPalettes=singlePalette?1:6;if(rawPalettes.length()!=expectedPalettes)throw new IOException("Invalid dial palettes");
                 BundledDynamicDial.Palette[] palettes=new BundledDynamicDial.Palette[expectedPalettes];java.util.HashSet<String> paletteIds=new java.util.HashSet<>();
                 for(int x=0;x<expectedPalettes;x++){JSONObject p=rawPalettes.getJSONObject(x),c=p.getJSONObject("colors");palettes[x]=new BundledDynamicDial.Palette(p.getString("id"),p.getString("name"),c.getString("background"),c.getString("primary"),c.getString("secondary"),c.getString("accent"),c.getString("muted"));if(!paletteIds.add(palettes[x].id))throw new IOException("Duplicate palette id");}
                 if(singlePalette&&!paletteIds.contains("base3000".equals(id)?"phosphor":"original"))throw new IOException("Invalid single-palette face");
@@ -66,7 +66,7 @@ public final class BundledDynamicDialRepository {
 
     private void verifyRegistryAsset()throws IOException{
         byte[] bytes=read(context,"dynamic_dials/offline-package-registry.json");if(!REGISTRY_SHA256.equals(sha256(bytes)))throw new IOException("Offline package registry hash mismatch");
-        try{JSONObject root=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));JSONArray records=root.getJSONArray("items");if(root.getInt("schemaVersion")!=1||records.length()!=88)throw new IOException("Offline package registry shape mismatch");java.util.HashSet<String> seen=new java.util.HashSet<>();
+        try{JSONObject root=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));JSONArray records=root.getJSONArray("items");if(root.getInt("schemaVersion")!=1||records.length()!=92)throw new IOException("Offline package registry shape mismatch");java.util.HashSet<String> seen=new java.util.HashSet<>();
             for(int i=0;i<records.length();i++){JSONObject o=records.getJSONObject(i);String key=key(o.getString("faceId"),o.getString("paletteId"));BundledDynamicDial.PackageVariant expected=COMPILED_VARIANTS.get(key);if(expected==null||!seen.add(key)||!expected.packageAsset.equals(o.getString("packageAsset"))||!expected.packageSha256.equalsIgnoreCase(o.getString("packageSha256"))||expected.packageSize!=o.getLong("packageSize")||!expected.internalPackageId.equals(o.getString("internalPackageId"))||!expected.alias.equals(o.getString("alias")))throw new IOException("Offline package registry entry mismatch: "+key);}
             if(seen.size()!=COMPILED_VARIANTS.size())throw new IOException("Offline package registry incomplete");
         }catch(org.json.JSONException e){throw new IOException("Malformed offline package registry",e);}
@@ -283,6 +283,10 @@ new BundledDynamicDial.PackageVariant("bitax","green","dynamic_dials/previous-v1
         new BundledDynamicDial.PackageVariant("theme-13","original","dynamic_dials/theme-13/face.dial","7db389b46f63e536a9ae718f2b88389cbbaa34dc0007180b32eaa69e60bff020",664480L,"com.gtdial.theme13","2026120413"),
         new BundledDynamicDial.PackageVariant("theme-14","original","dynamic_dials/theme-14/face.dial","0cbd242e4d3ac5822d2d625fd8db33f0ec0ef54b3780f673bc9b67e484d03ac8",681382L,"com.gtdial.theme14","2026120414"),
         new BundledDynamicDial.PackageVariant("theme-15","original","dynamic_dials/theme-15/face.dial","db189302dd0041b197af853bef2870dfc918ea24c0cf54fb73bc7ae971eaabcf",611198L,"com.gtdial.theme15","2026120415"),
+        new BundledDynamicDial.PackageVariant("theme-16","original","dynamic_dials/theme-16/face.dial","83c7568f6902796149f0db26868444792ba4ec1070f358dd9abfcf96f73affdf",487090L,"com.gtdial.theme16","2026120416"),
+        new BundledDynamicDial.PackageVariant("theme-17","original","dynamic_dials/theme-17/face.dial","28da4306bd169dbb68e0b8171b951e3583bb724b616b697d19ab32c0d2f98d60",740877L,"com.gtdial.theme17","2026120417"),
+        new BundledDynamicDial.PackageVariant("theme-18","original","dynamic_dials/theme-18/face.dial","42c39dd8ed67f065c5d0dabf48bca70a324f6a802e5abc2b00ef07a9786d21e8",717277L,"com.gtdial.theme18","2026120418"),
+        new BundledDynamicDial.PackageVariant("theme-19","original","dynamic_dials/theme-19/face.dial","a06e27f074aab83ddfdf1119139d2d60a4d6c14b2d43100658936eb22c048a6d",794723L,"com.gtdial.theme19","2026120419"),
         new BundledDynamicDial.PackageVariant("pipwalk","phosphor","dynamic_dials/pipwalk/phosphor/face.dial","b377bd80b2cbbd509c4737d53cf04e7b16086b1b03cbb4ae11de4859cbd3331e",548447L,"com.gtdial.pip.walk.phosphor","1010202601"),
         new BundledDynamicDial.PackageVariant("pipwalk","amber","dynamic_dials/pipwalk/amber/face.dial","dc9bed2ff8076bfa4ef8a2c05fdbba717fd03ee98051c36f18a51f4bc1233a44",548577L,"com.gtdial.pip.walk.amber","1010202602"),
         new BundledDynamicDial.PackageVariant("pipwalk","cyan","dynamic_dials/pipwalk/cyan/face.dial","0341817554f8080cf3a466e81aeefeb160d633599a1fdadc01196f05b52bb2f2",548575L,"com.gtdial.pip.walk.cyan","1010202603"),

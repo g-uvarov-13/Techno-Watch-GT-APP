@@ -51,8 +51,10 @@ final class DialCaptionRenderer {
             canvas.drawText(element.caption,box.x+box.width/2f,box.y+box.height/2f-(metrics.ascent+metrics.descent)/2,paint);
         }
     }
+    // Neo has a centered dial with a three-pixel margin. GT uses an offset dial.
+    static int minuteMarkRadius(boolean neo){return neo?230:150;}
     private static void drawDialMarks(Canvas canvas,DialAnalogStyle style,boolean neo){
-        float x=neo?233:302,y=233,radius=neo?218:150;
+        float x=neo?233:302,y=233,radius=minuteMarkRadius(neo);
         Paint paint=paint();
         int ticks=style.color(DialAnalogStyle.Part.TICKS),numerals=style.color(DialAnalogStyle.Part.NUMERALS);
         if(ticks!=0){
@@ -65,7 +67,7 @@ final class DialCaptionRenderer {
             }
         }
         if(numerals!=0){
-            float inset=radius-30;paint.setColor(numerals);paint.setTextSize(24);
+            float inset=neo?188:120;paint.setColor(numerals);paint.setTextSize(24);
             Paint.FontMetrics metrics=paint.getFontMetrics();float baseline=y-(metrics.ascent+metrics.descent)/2f;
             canvas.drawText("12",x,baseline-inset,paint);canvas.drawText("3",x+inset,baseline,paint);
             canvas.drawText("6",x,baseline+inset,paint);canvas.drawText("9",x-inset,baseline,paint);

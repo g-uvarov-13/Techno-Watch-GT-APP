@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 
 
 REGISTRY = "dynamic_dials/offline-package-registry.json"
-REGISTRY_SHA = "b62fca9b8effe36be896ac0a78b62837c8d10105c31a1c8be931eb4c10824a4e"
+REGISTRY_SHA = "70e91f28e385eef4667af94cb41c1937eaad2074f97d1fafe42979573bc320f9"
 EDITOR_PREFIX = "dial_editor/gt01-text11-v1/"
 EDITOR_PINS = {
     "template.dial": ("DONOR_SHA", "71c6c18f914f8b0caee64faf9f3cad26faddd059a2308846e3431a6265713326"),
@@ -141,8 +141,8 @@ def verify(root, apk):
     java_pin(repository, "REGISTRY_SHA256", REGISTRY_SHA)
     registry = load_json(source_files[REGISTRY].read_bytes())
     require(isinstance(registry, dict) and registry.get("schemaVersion") == 1
-            and isinstance(registry.get("items"), list) and len(registry["items"]) == 88,
-            "Registry must have schemaVersion 1 and 88 active entries")
+            and isinstance(registry.get("items"), list) and len(registry["items"]) == 92,
+            "Registry must have schemaVersion 1 and 92 active entries")
 
     # Read the active Java descriptor array only; historical variants are separate.
     active = re.search(r'\bcompiledVariants\s*\(\)\s*\{.*?\ball\s*=\s*\{(.*?)\};',
@@ -151,7 +151,7 @@ def verify(root, apk):
     descriptors = re.findall(
         r'new BundledDynamicDial\.PackageVariant\("([^"]+)","([^"]+)",'
         r'"([^"]+)","([0-9a-f]{64})",(\d+)L,"([^"]+)","([^"]+)"\)', active.group(1))
-    require(len(descriptors) == 88, "Expected 88 active Java descriptors")
+    require(len(descriptors) == 92, "Expected 92 active Java descriptors")
     compiled = {}
     for face, palette, path, sha, size, internal, alias in descriptors:
         key = (face, palette)
@@ -176,7 +176,7 @@ def verify(root, apk):
     java_pin((java_root / "NeoDialRepository.java").read_text(encoding="utf-8"),
              "CATALOG_SHA256", expected[neo_name]["sha256"])
     neo_catalog = load_json(source_files[neo_name].read_bytes())
-    require(neo_catalog["family"] == "NEO" and len(neo_catalog["items"]) == 30,
+    require(neo_catalog["family"] == "NEO" and len(neo_catalog["items"]) == 34,
             "Unexpected Neo catalog")
     neo_variants = set()
     for item in neo_catalog["items"]:
@@ -187,7 +187,7 @@ def verify(root, apk):
             record = expected[asset_path(variant["binAsset"])]
             require(record["size"] == variant["sizeBytes"] and record["sha256"] == variant["sha256"]
                     and asset_path(variant["previewAsset"]) in expected, "Neo variant mismatch")
-    require(len(neo_variants) == 95, "Expected 95 Neo variants")
+    require(len(neo_variants) == 99, "Expected 99 Neo variants")
 
     compiler = (java_root / "Gt01DialCompiler.java").read_text(encoding="utf-8")
     java_pin(compiler, "PREFIX", EDITOR_PREFIX)
@@ -197,7 +197,7 @@ def verify(root, apk):
                 "Editor asset pin mismatch: " + name)
         java_pin(compiler, constant, sha)
     return {"assets": len(expected), "totalBytes": sum(r["size"] for r in expected.values()),
-            "generatedAssets": generated_assets, "activeRegistryEntries": 88,
+            "generatedAssets": generated_assets, "activeRegistryEntries": 92,
             "neoVariants": len(neo_variants), "editorPinnedFiles": 4, "apkSha256": digest(apk.read_bytes())}
 
 

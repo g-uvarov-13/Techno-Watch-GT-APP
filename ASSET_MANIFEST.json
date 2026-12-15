@@ -86,8 +86,8 @@
   },
   {
     "path": "dynamic_dials/catalog.json",
-    "size": 43094,
-    "sha256": "4ed53b0ff63b5156a42cf21e073c9f48556d1d0fa4435cf87162697efc2253e5"
+    "size": 46063,
+    "sha256": "7aea49caef24ea3de243067e3768a9097d8a3f9dd352efae962937394125f84e"
   },
   {
     "path": "dynamic_dials/dial3000/amber/face.dial",
@@ -226,8 +226,8 @@
   },
   {
     "path": "dynamic_dials/offline-package-registry.json",
-    "size": 33418,
-    "sha256": "b62fca9b8effe36be896ac0a78b62837c8d10105c31a1c8be931eb4c10824a4e"
+    "size": 34726,
+    "sha256": "70e91f28e385eef4667af94cb41c1937eaad2074f97d1fafe42979573bc320f9"
   },
   {
     "path": "dynamic_dials/pipauto/amber/face.dial",
@@ -1310,6 +1310,66 @@
     "sha256": "9e4c1cae5d78bf49d228e018cf1fa7df225e2a9a855ef4003e8479a8d996e2c1"
   },
   {
+    "path": "dynamic_dials/theme-16/face.dial",
+    "size": 487090,
+    "sha256": "83c7568f6902796149f0db26868444792ba4ec1070f358dd9abfcf96f73affdf"
+  },
+  {
+    "path": "dynamic_dials/theme-16/preview.png",
+    "size": 101098,
+    "sha256": "2f445858415d4ec63d4b1e102b366a16095461cd6694d18edf64d90240f9afec"
+  },
+  {
+    "path": "dynamic_dials/theme-16/render-spec.json",
+    "size": 739,
+    "sha256": "4848e19ec9a9bde6717e5edbe9dd10a3f567612e21231f44eb1e896349a6c7c0"
+  },
+  {
+    "path": "dynamic_dials/theme-17/face.dial",
+    "size": 740877,
+    "sha256": "28da4306bd169dbb68e0b8171b951e3583bb724b616b697d19ab32c0d2f98d60"
+  },
+  {
+    "path": "dynamic_dials/theme-17/preview.png",
+    "size": 42979,
+    "sha256": "95eda3e0e553f8637cdd4ef218c0fd25b6ca40ae2170dd4bd047e78bbb7991ef"
+  },
+  {
+    "path": "dynamic_dials/theme-17/render-spec.json",
+    "size": 739,
+    "sha256": "93be141f36938c6967481767c48440c9410e7574d6633f71d4fb496410387cbb"
+  },
+  {
+    "path": "dynamic_dials/theme-18/face.dial",
+    "size": 717277,
+    "sha256": "42c39dd8ed67f065c5d0dabf48bca70a324f6a802e5abc2b00ef07a9786d21e8"
+  },
+  {
+    "path": "dynamic_dials/theme-18/preview.png",
+    "size": 74180,
+    "sha256": "96ec1aa81f35ee21a58c536e2c2a6c97ae4a2339a7c35aca53be0656b73a7d96"
+  },
+  {
+    "path": "dynamic_dials/theme-18/render-spec.json",
+    "size": 569,
+    "sha256": "d521cb0f3b34bb33d2604cdd8d889ba0f8999cbd39683531d0fb2e0f66727e6c"
+  },
+  {
+    "path": "dynamic_dials/theme-19/face.dial",
+    "size": 794723,
+    "sha256": "a06e27f074aab83ddfdf1119139d2d60a4d6c14b2d43100658936eb22c048a6d"
+  },
+  {
+    "path": "dynamic_dials/theme-19/preview.png",
+    "size": 152331,
+    "sha256": "db7e4910bd1dbb1682f1cb24979a5e65e2e96debcda70457a02a11f750d19a80"
+  },
+  {
+    "path": "dynamic_dials/theme-19/render-spec.json",
+    "size": 652,
+    "sha256": "671552450f265a6b3749fd8bb77e2645ca3ac7ff93346c228a75e41a85039d51"
+  },
+  {
     "path": "exercise_illustrations/atlas-0.png",
     "size": 2076856,
     "sha256": "d2fea6ed1381a7a8b4e12fd97cb521a608099964247def7e202c8e4aca55e85f"
@@ -1421,8 +1481,8 @@
   },
   {
     "path": "neo_dials/catalog.json",
-    "size": 41727,
-    "sha256": "1f1e73b8fcc23c595d5088c3ba3983d945da6c62b009685c66bced8a43495c97"
+    "size": 44168,
+    "sha256": "4168de3284c3bf0cbf2a2b401de687e9ba16151c6aeee677fa75736f97ba10ed"
   },
   {
     "path": "neo_dials/dial3000walk/amber/face.bin",
@@ -2313,6 +2373,46 @@
     "path": "neo_dials/theme-15/preview.png",
     "size": 77972,
     "sha256": "1f64b6cb8e59b6fe7ce9765a501bfca91ad13f730442e22ed157dffa09a2236e"
+  },
+  {
+    "path": "neo_dials/theme-16/face.bin",
+    "size": 314192,
+    "sha256": "80e2c59bbd40db3f91ceac175e0a9fda101dc1b8b1697aee8523168e5284f106"
+  },
+  {
+    "path": "neo_dials/theme-16/preview.png",
+    "size": 78329,
+    "sha256": "adf8cb69b4e08e3650ed1636663fede4171ac583545e14de69e650340847c851"
+  },
+  {
+    "path": "neo_dials/theme-17/face.bin",
+    "size": 279308,
+    "sha256": "eaec3b5195e8e85097ac837d868a54c53e70f254f99af095a1369802aa26339e"
+  },
+  {
+    "path": "neo_dials/theme-17/preview.png",
+    "size": 42276,
+    "sha256": "8d65fb1fbf87665730b100b2e70e48566ed33a03ac2c93759414f0c88d79bd65"
+  },
+  {
+    "path": "neo_dials/theme-18/face.bin",
+    "size": 333704,
+    "sha256": "0bd3d3b878b56568910013911f6f26262610399ca6e6c4812b7b6777483ced92"
+  },
+  {
+    "path": "neo_dials/theme-18/preview.png",
+    "size": 60253,
+    "sha256": "66db79c039a3e0ca26f927c606928e4c85b6bdbf7689e46856fd5c92664e4b31"
+  },
+  {
+    "path": "neo_dials/theme-19/face.bin",
+    "size": 615116,
+    "sha256": "50394d2c8f89824fafb3b8341a7c6a9fbfdecefa479d73548094a5cf56cbd702"
+  },
+  {
+    "path": "neo_dials/theme-19/preview.png",
+    "size": 44087,
+    "sha256": "6f90dc82559743b681906c3e62f32cb35bc348e947edf4e201d43ff3f781477e"
   },
   {
     "path": "neo_theme/layout.json",

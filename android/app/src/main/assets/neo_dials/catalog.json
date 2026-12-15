@@ -1253,6 +1253,99 @@
           "sha256": "03de508b5b5946404d954b4af574c88d19a85cb685a8d844aa1823aa178d2d96"
         }
       ]
+    },
+    {
+      "id": "theme-16",
+      "name": "16 · Dim X Watch 2",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "battery",
+        "heartRate",
+        "steps"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFF5F4EC",
+          "binAsset": "neo_dials/theme-16/face.bin",
+          "previewAsset": "neo_dials/theme-16/preview.png",
+          "sizeBytes": 314192,
+          "sha256": "80e2c59bbd40db3f91ceac175e0a9fda101dc1b8b1697aee8523168e5284f106"
+        }
+      ]
+    },
+    {
+      "id": "theme-17",
+      "name": "17 · Deep",
+      "displayFields": [
+        "time",
+        "weekday",
+        "date",
+        "steps",
+        "heartRate",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FF10DDE1",
+          "binAsset": "neo_dials/theme-17/face.bin",
+          "previewAsset": "neo_dials/theme-17/preview.png",
+          "sizeBytes": 279308,
+          "sha256": "eaec3b5195e8e85097ac837d868a54c53e70f254f99af095a1369802aa26339e"
+        }
+      ]
+    },
+    {
+      "id": "theme-18",
+      "name": "18 · Standart 02",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "battery"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FF14F2FC",
+          "binAsset": "neo_dials/theme-18/face.bin",
+          "previewAsset": "neo_dials/theme-18/preview.png",
+          "sizeBytes": 333704,
+          "sha256": "0bd3d3b878b56568910013911f6f26262610399ca6e6c4812b7b6777483ced92"
+        }
+      ]
+    },
+    {
+      "id": "theme-19",
+      "name": "19 · Protocol",
+      "displayFields": [
+        "time",
+        "date",
+        "weekday",
+        "battery",
+        "steps"
+      ],
+      "defaultPaletteId": "original",
+      "variants": [
+        {
+          "paletteId": "original",
+          "name": "Original",
+          "color": "#FFFF471D",
+          "binAsset": "neo_dials/theme-19/face.bin",
+          "previewAsset": "neo_dials/theme-19/preview.png",
+          "sizeBytes": 615116,
+          "sha256": "50394d2c8f89824fafb3b8341a7c6a9fbfdecefa479d73548094a5cf56cbd702"
+        }
+      ]
     }
   ]
 }
